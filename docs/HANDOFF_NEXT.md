@@ -104,9 +104,10 @@ python scripts/sync_third_party.py --check
 > - `reason_code`: 관측을 켠 서비스에서 차단·샌드박스 실패마다 `security:decision` run 의 metadata 로 남는다. 사유 원문·인자는 보내지 않는다. closed 모드는 보내지 않는다(`tests/test_decision_tracing.py`). 실제 LangSmith 서버 확인은 안 했다.
 > - 도입 게이트: CI(`security.yml`)와 플러그인 카탈로그 로딩에 연결했다. 잠금과 다르거나 목록에 없는 플러그인은 카탈로그에서 빠지고 `errors` 에 남는다. `__pycache__` 는 카탈로그만 무시한다.
 >
+> **T3 정리 (2026-11-29):** 호출처가 없고 도입 게이트와 겹치던 `orchestra/security/ingestion.py`를 제거했다. `intake.py`·`scanner.py` 동작은 바꾸지 않았다.
+>
 > **아직 연결하지 않은 것:**
 > - `FailClosedClient`/`ChainDecisionClient` 는 계약만 있다. 외부 결정 서비스가 없다.
-> - `ingestion.admit_plugin` 은 어디서도 부르지 않으며 도입 게이트와 범위가 겹친다.
 >
 > 아래는 당시 명세 기록이다.
 
