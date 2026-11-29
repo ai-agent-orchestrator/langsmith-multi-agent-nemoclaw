@@ -137,3 +137,11 @@ python scripts/sync_third_party.py --check
 `safe_call()`로 보낸다. 원본 리뷰의 파일명·요약은 이 이벤트와 feedback에 포함하지 않는다.
 빈 결과는 전송하지 않으며 closed·관측 꺼짐은 0바이트, 전송 실패는 리뷰 응답에 영향이 없다.
 루프백 수신 서버와 실제 병렬 리뷰로 검증하며 실제 LangSmith 서버는 미확인이다.
+
+## T5 — 콘서트 결제 도메인 교체 (2026-11-29, 오프라인)
+
+`orgs/concert_payment.yaml`과 승인·거절 시나리오를 추가해 공용 hold 저장소와 기존 payment 팩을 조합했다.
+현재 시나리오는 11개다(approved/rejected 2개 포함). 승인 시 capture 정확히 1회·예약 확정,
+거절 시 capture 0회·확정 없음이며 여행과 같은 결제 필터를 사용한다. 두 백엔드와 preset drift를 검사한다.
+T5에서 `orchestra/` 변경은 없다. 설계 §11.5·§12.3의 `book_tickets` 대신 기존 payment의
+`confirm_booking`을 쓴다. 실제 결제·실설치는 미확인이다.
