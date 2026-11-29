@@ -7,11 +7,12 @@
 
 ## 0. 시작
 
-Linux 또는 WSL2, Python 3.11(CI 와 같은 버전). 워크스페이스 툴은 POSIX 기능을 쓴다.
+Linux 또는 WSL2, **Python 3.11 이상**. 2026-11-29 에 3.11.18 과 3.14.4 에서 아래 검사가 같은 결과였다. 따로 3.11 을 설치할 필요는 없다.
+CI 는 3.11 이므로 3.12 이후에만 있는 문법·API 는 쓰지 않는다. 워크스페이스 툴은 POSIX 기능을 쓰므로 WSL 에서는 홈 디렉터리 아래에 클론한다(`/mnt/c` 는 확인하지 않았다).
 
 ```bash
 git switch main && git pull
-python -m venv .venv && . .venv/bin/activate
+python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 export PYTHONDONTWRITEBYTECODE=1
 python -B scripts/intake_gate.py --static      # 테스트보다 먼저. third_party 에 __pycache__ 가 있으면 실패한다
