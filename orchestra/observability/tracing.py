@@ -130,6 +130,9 @@ class Observation:
 
     def report_decision(self, kind: str, data: dict) -> None:
         """Record a refusal as a run whose metadata is its reason code; no reason text or arguments."""
+        if kind == "review_counts":
+            self.report_review_counts(data)
+            return
         code = data.get("reason_code")
         if not code or not self.enabled or self.mode == "closed":
             return
@@ -142,6 +145,20 @@ class Observation:
         with context, span("security:decision", metadata=metadata, client=self.client) as tree:
             if tree is not None:
                 safe_call(tree.end, outputs=metadata)
+
+    def report_review_counts(self, data: dict) -> None:
+        """Send only the reducer's kept/dropped counts as feedback on its own observation span."""
+        if not self.enabled or self.mode == "closed":
+            return
+        kept, dropped = data.get("kept"), data.get("dropped")
+        if (type(kept) is not int or type(dropped) is not int or kept < 0 or dropped < 0
+                or kept + dropped == 0):
+            return
+        metadata = {"kept": kept, "dropped": dropped}
+        context = nullcontext() if safe_call(get_current_run_tree) is not None else self.scope()
+        with context, span("review:counts", metadata=metadata, client=self.client) as tree:
+            if tree is not None:
+                safe_call(self.client.create_feedback, str(tree.id), "review_kept_ratio", score=kept / (kept + dropped))
 
     def scope(self) -> Any:
         """Return an isolated per-invocation tracing context."""

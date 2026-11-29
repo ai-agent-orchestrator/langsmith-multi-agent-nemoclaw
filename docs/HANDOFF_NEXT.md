@@ -129,3 +129,11 @@ python scripts/sync_third_party.py --check
 - **바꾸면 안 되는 것:** `policy set` 금지(전체 교체). 정책 변경·이미지 재생성·프리셋 제거는 사용자 승인 후. 비밀값·`.env` 커밋 금지. 사용자 PC 경로나 사용자명 같은 개인 정보는 공개 저장소 문서에 쓰지 않는다.
 - **점검 도구:** `scripts/nemoclaw_probe.sh`(읽기 전용 실측), `nemoclaw_hang_diag.sh`(멈춤 지점), `nemoclaw_lock_doctor.sh`(잠금). 결과는 사용자 Windows 폴더 `nemoclaw-probe\`에 저장된다.
 - **PR 규칙:** `AGENTS.md`의 PR 본문 템플릿(무엇을 / 설계서 대응 절 / 검증 기록 / 설계 이탈 / 실행 결과).
+
+## T4 — 리뷰 유지 비율 feedback (2026-11-29, 오프라인)
+
+병렬 팀이 `review_document`의 최종 개수만 `review_counts` 이벤트(`kept`, `dropped`)로 남긴다.
+관측 리스너는 `review:counts` run에 `review_kept_ratio = kept / (kept + dropped)` feedback을
+`safe_call()`로 보낸다. 원본 리뷰의 파일명·요약은 이 이벤트와 feedback에 포함하지 않는다.
+빈 결과는 전송하지 않으며 closed·관측 꺼짐은 0바이트, 전송 실패는 리뷰 응답에 영향이 없다.
+루프백 수신 서버와 실제 병렬 리뷰로 검증하며 실제 LangSmith 서버는 미확인이다.

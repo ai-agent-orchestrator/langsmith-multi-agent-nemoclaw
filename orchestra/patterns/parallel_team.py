@@ -87,6 +87,7 @@ def build_parallel_team(team: TeamSpec, members: list[tuple[Runnable, bool]], ru
     def combine(state: _State) -> dict:
         document = reducer.combine(state["reports"])
         summary = json.loads(document)
+        runtime.events.add("review_counts", kept=len(summary["issues"]), dropped=summary["dropped"])
         runtime.events.add(
             "report", team=team.name, status="done" if summary["complete"] else "partial",
             summary=f"{len(summary['reports'])} reviews, {len(summary['issues'])} issues kept, "
