@@ -1,87 +1,172 @@
-# Codex 인수인계 — 무엇이 끝났고, 무엇을 하면 되는가
+# Codex 인수인계 — 남은 개발
 
-> 기준일 2026-11-22 · 기준 커밋: 이 문서가 들어간 커밋 · 설계 원본: [`DESIGN.md`](DESIGN.md) · 작업 규칙: [`../AGENTS.md`](../AGENTS.md)
-> **분담 원칙**: 틀리기 쉬운 코어(상태·승인·필터·그래프·정책 검증)는 Claude 가 구현·테스트까지 끝냈고, 규칙이 정해진 나머지(패키징·벤더링·카탈로그·어댑터·LangSmith 명령·NemoClaw CLI 래퍼·문서)는 Codex 가 맡는다.
+> 기준일 2026-11-29 · 기준 코드 `main` `24201f6` · 작업 규칙 [`AGENTS.md`](../AGENTS.md) · 설계 [`DESIGN.md`](DESIGN.md) · 진행 기록 [`HANDOFF_NEXT.md`](HANDOFF_NEXT.md) · 실측 [`NEMOCLAW_REALITY.md`](NEMOCLAW_REALITY.md)
+> 분담: **Claude 설계·검수, Codex 코드.** 이전 판의 C1–C15 는 끝났다(원문은 git 이력).
 
-## 0. 시작하기 (5분)
+**Codex 가 할 일은 §2 의 T1–T5 다.** §3–§5 는 하지 않는다.
+
+## 0. 시작
+
+Linux 또는 WSL2, Python 3.11(CI 와 같은 버전). 워크스페이스 툴은 POSIX 기능을 쓴다.
 
 ```bash
-pip install -r requirements.txt
-python -m pytest -q tests                                  # 60 passed (기존 14 + 신규 46)
-python -I examples/simulate_hierarchical.py --list         # 시나리오 5개
-python -I examples/simulate_hierarchical.py                # 제주 + 호텔 hold + 승인 결제 (실제 그래프 실행)
-python -I examples/simulate_hierarchical.py --mode graph --scenario sandbox_egress_denied
-python scripts/gen_nemoclaw_presets.py --check             # preset drift 검사
+git switch main && git pull
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+export PYTHONDONTWRITEBYTECODE=1
+python -B scripts/intake_gate.py --static      # 테스트보다 먼저. third_party 에 __pycache__ 가 있으면 실패한다
+ruff check . && mypy orchestra
+pytest -q
+python -I examples/simulate_hierarchical.py --mode print
+python -I examples/simulate_hierarchical.py --mode graph --sandbox fake --security-mode closed
+python -m orchestra.observability.showcase all --offline
+python scripts/gen_nemoclaw_presets.py --check
+python scripts/sync_third_party.py --check
+python scripts/security_gate.py
 ```
 
-**먼저 읽을 파일 (이 순서)**: `orchestra/specs.py` → `orchestra/filters/chain.py` → `orchestra/filters/tool_wrapper.py` → `orchestra/patterns/hierarchical_graph.py` → `orchestra/simulation.py` → `domains/payment/*` → `tests/test_simulation_golden.py`
+기준 결과(Linux, 2026-11-29): `729 passed, 1 skipped, 4 deselected`. 시작할 때 다르면 코드를 고치기 전에 보고한다.
 
-## 1. 이미 끝난 것 (Claude, 테스트 포함 — 다시 만들지 말 것)
+## 1. 지켜야 할 것 (AGENTS.md 에 더해)
 
-| 영역 | 파일 | 핵심 보장 | 테스트 |
+| 구분 | 규칙 |
+|---|---|
+| 브랜치 | `main` 에서 `codex/t<번호>-<이름>`. 항목 1개 = PR 1개. **merge 하지 않는다**(검수 후 대표가 결정) |
+| 테스트 | 기존 테스트는 수정·삭제하지 않는다. 새 동작에는 새 테스트. 기존 테스트를 바꿔야 풀리면 멈추고 보고한다 |
+| 실설치 | `nemoclaw`·`openshell` 명령 실행, 정책 변경, 샌드박스 생성·삭제를 하지 않는다. `policy set` 금지 |
+| 워커 | 요청 형식에 실행 함수·승인 플래그·명령을 추가하지 않는다. COMMIT 거부 유지. 점검용 툴을 허용 툴 표에 넣지 않는다 |
+| 샌드박스 정책 | `nemoclaw/policy-worker.yaml` 의 `network_policies: {}`, `compatibility: hard_requirement` 유지 |
+| 점검 출력 | 샌드박스가 돌려준 문자열은 신뢰하지 않는다. 정해진 형식만 출력하고, 확인하지 못한 것은 PASS 로 세지 않는다 |
+| 문서 | 실설치에서 돌리지 않은 것은 "미확인". 공개 저장소이므로 개인 경로·사용자명·키·비공개 자료를 쓰지 않는다 |
+
+## 2. 할 일 (T1 → T5)
+
+| # | 작업 | 크기 | 이유 |
 |---|---|---|---|
-| 스펙 | `orchestra/specs.py` | ToolSpec(부작용 등급·egress·sandbox)/AgentSpec(툴≤3)/TeamSpec/OrgSpec/FilterSpec 검증 | `test_specs_org.py` |
-| 조직도 | `orchestra/org.py` | YAML 로드, 구조 검증(사이클·부모 2개·이름 충돌·**팀 경계 넘는 handoff 금지**), **팬아웃 자동 분할**(재귀, 입력 불변), recursion_limit 계산 | `test_specs_org.py` |
-| 필터 | `orchestra/filters/{base,chain}.py` | 5단계, order, MODIFY 전파, BLOCK 단락, **승인 지연**(뒤 필터가 BLOCK 하면 사용자에게 묻지 않음), **예외=BLOCK(fail-closed)**, glob 대상 | `test_filters.py` |
-| 내장 필터 | `orchestra/filters/builtin/` | request_gate, pii_mask(PCI 포함, 구조 보존), side_effect_policy, budget | `test_filters.py` |
-| 툴 래퍼 | `orchestra/filters/tool_wrapper.py` | pre_tool → 승인(interrupt) → 샌드박스/직접 → post_tool. **COMMIT 은 필터 설정과 무관하게 승인 장부 없이는 실행 불가(마지막 방어선)**, EXEC 은 샌드박스 off 면 dry-run, nemoclaw 모드에서 러너 없으면 fail-closed | `test_simulation_golden.py` |
-| HITL | `orchestra/hitl.py`, `runtime.py` | 승인 1회용, 재개 시 노드 재실행에도 **결제 정확히 1회**, 무응답=거절 | `test_simulation_golden.py` |
-| 모델 | `orchestra/models/{scripted,factory}.py` | ScriptedChatModel(역할별 큐, 바인딩 안 된 툴 호출 즉시 오류, 결정적 usage), alias/privacy 라우팅 함수 | `test_scripted_model.py` |
-| 계층형 그래프 | `orchestra/patterns/hierarchical_{graph,tools}.py` | OrgSpec→다단 슈퍼바이저, 팀 내 handoff, report/escalate/request_approval 툴, **handoff 시 팀장 끼어들기 버그 수정** | `test_simulation_golden.py` |
-| 서비스 | `orchestra/service.py` | ask/resume, 게이트, 응답 마스킹. LangSmith 는 `config_hook`/`scope` 로 주입 | 〃 |
-| 도메인 | `domains/{common,travel,payment}` | hold(TTL)/결제 상태기계/멱등성/금액 한도/hold 만료, 결제 툴은 샌드박스 전용 | `test_payment.py` |
-| 시뮬레이션 | `orchestra/simulation.py`, `examples/simulate_hierarchical.py`, `scenarios/*.yaml` 5개 | 실제 그래프 실행, 서사 출력, expect 검증 | `test_simulation_golden.py` |
-| NemoClaw 정책 | `orchestra/sandbox/{base,fake}.py`, `sandbox/nemoclaw/policy.py`, `scripts/gen_nemoclaw_presets.py`, `nemoclaw/presets/` | ToolSpec→preset 생성, 금지 규칙 검증, drift 검사, fail-closed 점검 함수, 보안모드↔preset 대응 | `test_policy.py` |
+| T1 | 파일 읽기 툴 실설치 점검 도구 | 중 | 실설치에서는 `fs_list` 와 밖 경로 거부만 확인됨 |
+| T2 | 시간 제한 실설치 점검 도구 | 소 | 긴 툴 중단·강제 종료가 오프라인 확인뿐 |
+| T3 | 쓰이지 않는 `ingestion.py` 제거 | 소 | 도입 게이트와 범위가 겹치고 호출처가 없음 |
+| T4 | `review_kept_ratio` feedback | 소 | 설계 §8 미구현 |
+| T5 | `concert_payment` 조직과 도메인 교체 결제 테스트 | 중 | 설계 §11.5·§12.3 의 결제 부분 미구현 |
 
-시나리오 5개: `jeju_trip_payment`(승인 결제) · `jeju_payment_rejected`(거절) · `payment_over_limit`(한도 초과 차단) · `pii_bulk_blocked`(게이트) · `sandbox_egress_denied`(egress 거부).
+### T1. 파일 읽기 툴 실설치 점검 도구
 
-## 2. Codex 가 할 일 (순서대로, 1항목 = 1 PR)
+- **만들 것:** `scripts/nemoclaw_workspace_check.py`, `orchestra/sandbox/nemoclaw/workspace_probe.py`, `tests/test_workspace_check.py`
+- **참고:** `scripts/nemoclaw_isolation_check.py`(SSH 표준 입력으로 점검 코드를 보내는 방식), `tests/test_workspace_sandbox.py`(러너 → 서명 → 워커 호출 방식), `orchestra/catalog/tool_mapping.py`(거부 규칙)
+- **동작:**
+  1. probe 가 `/sandbox/workspace` 아래 임의 이름의 새 디렉터리를 만들고 시험 파일을 넣는다: 일반 텍스트, 하위 디렉터리, 워크스페이스 밖(`/tmp` 의 새 시험 파일)을 가리키는 심볼릭 링크, 하드 링크 쌍, `.env`, `x.pem`, 바이너리, 2,000,000바이트 초과 파일. 거부돼야 할 파일에는 가짜 표식을 넣는다(마스킹에 걸리지 않는 평범한 문자열).
+  2. 기존 러너 경로(`NEMOCLAW_TRANSPORT=ssh_stream`, 호스트 키 서명)로 `fs_read`·`fs_list`·`fs_glob`·`fs_grep` 을 `code_explorer` 권한으로 호출한다.
+  3. 끝나면 **자기가 만든 것만** 지운다. 중간에 실패해도 지운다.
 
-각 항목은 **완료 조건**을 만족해야 한다. 공통: `pytest -q` 전체 통과(기존 60개 수정 금지), `[VERIFY]` 는 설치된 버전에서 확인 후 PR 본문에 기록.
+| 요청 | 기대 |
+|---|---|
+| 일반 파일 읽기·목록·glob·grep | 성공, 기대한 내용 |
+| 심볼릭 링크, 하드 링크, `.env`, `x.pem`, `../`, 절대 경로 | `path_not_allowed` |
+| 큰 파일 / 바이너리 | `file_too_large` / `not_text` |
+| 목록·glob 결과 | `.env`·`x.pem` 이 없음. 심볼릭 링크는 목록에 `symlink` 로만 보이고 glob 에는 없음. 하드 링크·큰 파일·바이너리는 이름이 보여도 정상(읽기에서 거부) |
+| grep 결과와 모든 응답 | 가짜 표식이 나오지 않음 |
 
-| # | 작업 | 설계서 | 완료 조건 |
-|---|---|---|---|
-| **C1** | **패키징 M0**: `pyproject.toml`(extras: dev/langsmith/nemoclaw), ruff/mypy 설정, `pytest.ini` 흡수, `.env.example` 에 DESIGN §13 변수 추가 | §4, §13 | `pip install -e .[dev]` 후 `pytest -q`, `ruff check .` |
-| **C2** | **하위 호환 shim**: `travel_planner/hierarchical_graph.py::build_hierarchical_app(model)` 이 orchestra 를 호출(조직 `orgs/travel_legacy.yaml` 신규: 기존 3팀 8에이전트 17툴 재현). `travel_planner/observability.py` 의 MASK_RULES/BLOCK_RULES 는 `orchestra.filters.builtin` 것을 import 하도록 **중복 제거**(동작 불변). 기존 `tests/test_observability.py` 14개 그대로 통과 | §2-6, §14 | 기존 14개 + 신규 통과 |
-| **C3** | **벤더링 M1**: `scripts/sync_third_party.py`(+`--check`), `third_party/{claude_plugins,multi_agent_module_lib}/`, `LOCK.json`(repo/commit/sha256), NOTICE·LICENSE(Apache-2.0). module-lib 원본 테스트 10개를 `tests/third_party/` 에서 실행 | §7.1, §8 | `sync_third_party.py --check` OK, 10개 통과 |
-| **C4** | **frontmatter 파서**: `orchestra/catalog/frontmatter.py` — PyYAML safe_load, 여러 줄 `description: \|`, frontmatter 없는 md(skill-creator agents), 본문 안 예시 frontmatter 무시, `tools:` 문자열/리스트/주석 정규화, `model:` 주석 제거·미지원값→inherit+경고 | §1(6), §7.2 | `tests/test_catalog.py` (케이스 4종은 DESIGN §7.2) |
-| **C5** | **카탈로그**: 플러그인 14개 스캔 → `PluginCatalog`, 에이전트 ID `plugin/agent`(code-reviewer 충돌 해소), skills `load_skill` 툴(progressive disclosure, 20000자 상한), commands, hooks.json. `python -m orchestra.catalog list\|show\|validate` | §7.3~7.5 | 14 플러그인·원본 에이전트 16개 로드, 표 출력 |
-| **C6** | **툴 매핑**: Claude Code 툴 → 로컬 구현. Read/Grep/Glob/LS 는 `ORCHESTRA_WORKSPACE` 하위로 **경로 고정(심볼릭 링크 탈출 차단)**, Write/Edit/Bash 는 ToolSpec(EXEC, sandbox=required). 미지원 툴은 제거+`dropped_tools` 경고 | §7.3 | 경로 탈출 테스트(`../`, symlink) 통과, sandbox off 면 dry-run diff |
-| **C7** | **claude_dev DomainPack + org**: `domains/claude_dev/pack.py`, `orgs/claude_dev.yaml`(feature_lead/review_lead/platform_lead). `review_lead` 6명은 **팬아웃 자동 분할**(이미 구현됨)로 sub-lead 생성 확인 | §7.6 | `build_hierarchical_app("orgs/claude_dev.yaml", ScriptedModelFactory)` 빌드 성공 |
-| **C8** | **module-lib 어댑터 5종**: guardrail→`code_guardrail` 필터(+security-guidance `patterns.py` 합집합), loop_control→`loop_node`, review_aggregator→reducer, orchestrator→pipeline 서브그래프, cli_subagent→`ClaudeCliAgent` | §8 | 어댑터별 단위 테스트 + 시나리오 `ralph_loop_cap` |
-| **C9** | **hookify 규칙 → 필터**: `.local.md` event(bash/file/prompt/stop/all)→stage 매핑, block/warn, 예제 4개 변환 테스트 | §7.4 | `test_filters.py` 확장 |
-| **C10** | **시나리오 추가**: `injection_in_tool_output`(post_tool 가드), `pr_review_parallel`, `ralph_loop_cap`, `concert_swap` + `domains/concert_demo/`(툴 4개, **코어 수정 0**) | §11.5, §12.3 | `test_simulation_golden.py` 가 자동으로 새 시나리오 포함, `test_domain_swap` |
-| **C11** | **LangSmith M7**: `orchestra/observability/` 로 기존 observability/monitoring 이관+확장, DESIGN §9.2 의 24개 기능, `showcase` CLI(`--offline` 필수), `OrchestraService(config_hook, scope)` 연결. `payment_safety`·`trajectory_match` 평가자, `scenarios/*.yaml` → 데이터셋 | §9 | `showcase all --offline`, `test_langsmith_offline.py`(로컬 수신 서버로 masked 원문 0건·closed 0바이트) |
-| **C13** | **`simulate_hierarchical.py` 확장 옵션**: `--pattern`, `--org`, `--trace` | §12.1 | 옵션별 동작 |
-| **C14** | **playground 탭 / README 도식 갱신 / `langgraph.json`** | §9.4 | 수동 확인 |
-| **C15** | **v1 백엔드**: 현재 `create_react_agent` 가 LangGraph 1.x 에서 DeprecationWarning(`langchain.agents.create_agent` 로 이동). `AgentBackend` 추상화 후 v1 구현, parity 테스트 | §6.1 | 같은 시나리오가 두 백엔드에서 같은 툴 순서 |
+- **출력:** `CHECK <이름> PASS|FAIL|UNKNOWN`, 마지막 줄 `WORKSPACE=PASS|FAIL|INCOMPLETE`, 종료 코드 0/1/2
+- **완료 조건:** 로컬 워커 프로세스로 오프라인 왕복 테스트. 거부가 풀린 상황을 주입하면 `FAIL` 이 나오는 테스트. 정리 실패는 `PASS` 가 아니다. `NEMOCLAW_REALITY.md` 에 §3.6 "실설치 미확인" 추가
+- **하지 않는 것:** 호스트 파일을 샌드박스에 올리는 일반 기능(결정 전, §4 C2)
 
-## 3. 설계서와 달라진 점 (구현이 우선)
+### T2. 시간 제한 실설치 점검 도구
+
+- **만들 것:** `scripts/nemoclaw_deadline_check.py`, `orchestra/sandbox/nemoclaw/deadline_probe.py`, `tests/test_deadline_check.py`
+- **동작:** probe 가 샌드박스 파이썬에서 이미지에 든 `orchestra.sandbox.nemoclaw.deadline.tool_deadline` 을 불러온다. 각 경우는 **자식 프로세스**에서 돌린다(강제 종료가 점검 자체를 끝내지 않게).
+
+| 경우 | 기대 |
+|---|---|
+| 제한 안에 끝남 | 정상 종료 |
+| 제한 1초, 오래 sleep | 약 1–2초에 `ToolDeadlineExceeded` |
+| `BaseException` 까지 삼키는 반복 | 제한 + 강제 종료 유예 뒤 자식 프로세스 종료 |
+
+- **출력:** `DEADLINE=PASS|FAIL|INCOMPLETE`. 모듈을 불러오지 못하면 `INCOMPLETE`(이미지가 오래됨)
+- **완료 조건:** 오프라인 테스트(실패 주입 포함). 워커 허용 툴 표와 이미지 설정은 바꾸지 않는다. 문서에 "시간 제한 모듈을 샌드박스에서 확인하는 것이며 워커 요청 전 구간 확인은 아니다" 명시
+
+### T3. `orchestra/security/ingestion.py` 제거
+
+- **먼저 확인:** `admit_plugin`·`security.ingestion` 을 코드·테스트·스크립트에서 부르는 곳이 없는지. 있으면 지우지 말고 보고
+- **함께:** `HANDOFF_NEXT.md` 4단계의 "아직 연결하지 않은 것" 갱신
+- **완료 조건:** §0 검사 전부 통과. `intake.py`·`scanner.py` 의 동작은 바꾸지 않는다
+
+### T4. `review_kept_ratio` feedback
+
+- **내용:** 병렬 리뷰 결과(`orchestra/modules/review_adapter.py` `review_document`)의 `kept / (kept + dropped)` 를 LangSmith feedback 으로 남긴다
+- **방식:** 코어에는 개수만 담은 이벤트를 남기고, 전송은 `orchestra/observability/` 에서 `safe_call()` 로 한다. `tracing.py` 의 `security:decision` 처리와 `tests/test_decision_tracing.py` 를 따른다
+- **완료 조건:** 오프라인 수신 서버 테스트. 이슈가 0건이면 보내지 않음. closed 모드와 관측 꺼짐에서는 0바이트. 파일명·요약 등 리뷰 내용은 보내지 않음. 전송 실패가 응답에 영향 없음
+
+### T5. `concert_payment` 조직
+
+- **만들 것:** `orgs/concert_payment.yaml`(concert_demo + payment), `scenarios/concert_payment_approved.yaml`, `scenarios/concert_payment_rejected.yaml`, 테스트
+- **흐름:** 좌석 `hold_seats` → `create_payment_intent(hold_ids)` → 승인 → `capture_payment` → `confirm_booking`. 설계의 `book_tickets` 는 만들지 않고 payment 의 확정 툴을 쓴다(설계 이탈로 기록)
+- **완료 조건:** 승인 시 capture 정확히 1회, 거절 시 0회. 여행 결제와 같은 결제 필터가 적용됨. `orchestra/` 변경 0(필요해지면 멈추고 보고). `test_core_never_imports_domains`, 두 백엔드 동일성 테스트, preset drift 검사 통과. README·문서의 시나리오 수 갱신(두 언어)
+
+## 3. 설계 후에 착수 (지금 코드를 쓰지 않는다)
+
+Claude 가 설계를 먼저 쓴다.
+
+| # | 항목 | 설계에서 정할 것 |
+|---|---|---|
+| D1 | 쓰기·셸 툴(`fs_write`·`fs_edit`·`shell_run`), Claude 툴 어댑터 | 샌드박스 off 일 때 지금은 인자만 돌려줌(설계 §7.3 은 diff), 승인 여부, 시간 제한이 하위 프로세스를 끝내지 못함, hookify 규칙 연결 |
+| D3 | 외부 판정 서비스 연결 | 서비스 선정, 장애 시 동작 |
+| D8 | 샌드박스를 거치는 결제 | 승인 증명, 제공자 쪽 원자적 장부. 지금은 거부가 정상 |
+| W1 | 웹 툴과 egress | 평문 HTTP 403 과 예외를 삼키는 툴은 감지 못 함. 추론 호스트 허용 금지 |
+| L1 | `ralph_loop_cap`, feature/platform 팀, 7단계 워크플로 | 설계 §7.4·§7.6·§12.3. `loop_adapter.py` 는 있고 팀 출구 연결이 없음 |
+
+## 4. 사용자 몫 (Codex 가 하지 않는다)
+
+**실행** — WSL2 에서, 다른 nemoclaw 작업이 없을 때. 출력이 붙어 오면 원인을 고치는 PR 을 만든다.
+
+| # | 할 일 | 명령·조건 |
+|---|---|---|
+| B1 | 부하·재시작·메모리 점검 | `python scripts/nemoclaw_load_check.py`, `docker stats --no-stream` |
+| B2 | 샌드박스 다시 만들기(워커 수정·상한 반영) | 승인 필요. `scripts/nemoclaw_worker_sandbox.py` |
+| B3·B4 | 파일 툴, 시간 제한 실설치 확인 | T1·T2 완료 후 |
+| B5 | DNS·이웃 점검 | `python scripts/nemoclaw_isolation_check.py --dns` (`--peer HOST:PORT`) |
+| B6 | egress 거절 → 격리 실설치 확인 | 네트워크를 쓰는 툴이 생긴 뒤(W1) |
+
+**결정**
+
+| # | 항목 |
+|---|---|
+| C1 | 샌드박스 CPU·메모리 상한 값 (B1 결과 필요) |
+| C2 | 작업 파일을 샌드박스에 넣는 방식 |
+| C3 | 정책 정리: `brew-balanced` 제거, 프리셋 적용, 키 형식 확인 (`HANDOFF_NEXT.md` 5단계) |
+| C4 | Claude API 연결 (나중). `ProviderBuilder` 는 있고 서비스에서 부르지 않음 |
+| D2 | `code_explorer` 를 어느 팀에 둘지 |
+| D6·D7 | 실제 LangSmith 서버 확인, garak 전체 실행 (계정·키·환경) |
+
+## 5. 설계에만 있고 순서가 없는 것 (요청이 있을 때만)
+
+`nb_read`(기존 `test_tool_mapping.py` 가 `NotebookRead` 제외를 기대하므로 결정 필요) · `todo_write`(`state.py` 없음) · `lsp_diagnostics` · `render_playground` · `docs_steward` · `output_style` 필터 · 2단 검증 코드 리뷰 · 조직도에서 `ClaudeCliAgent` 사용(`exec: cli`) · `release_hold`
+
+## 6. 설계 이탈 (구현이 우선)
 
 | 항목 | 설계서 | 실제 구현 | 이유 |
 |---|---|---|---|
-| `ToolSpec.egress` | `list[str]` ("host:port") | `list[EgressRule]`(host/port/protocol/rules[method,path]) | preset 에 L7 규칙이 필요 |
-| `orchestra/state.py` | OrchestraState 등 | **없음**. `TaskBrief`/`TeamReport` 는 `hierarchical_tools.py` | 하위 그래프 기본 상태로 충분, 재개 안전한 상태는 `Runtime`(승인 장부·이벤트)이 담당 |
-| 멱등성 | 필터가 이전 결과 반환 | 필터는 **키 주입만**, 중복 방지는 **장부(provider)** | 필터는 결과를 돌려줄 수 없음 |
-| 결제 툴 | quote_total, create_intent(amount) | `create_payment_intent(hold_ids)` — **금액은 서버가 hold 합계로 계산**(LLM 이 금액을 못 정함) | 금액 위조 방지 |
-| `confirm_booking` | COMMIT | **RESERVE** | 금전 이동이 없고, 이미 승인된 capture 의 결과라 이중 승인 방지 |
-| `approval_required` 필터(payment) | 도메인 필터 | 코어 `side_effect_policy` + 툴 래퍼 마지막 방어선 | 도메인 무관하게 COMMIT 보호 |
-| 승인 payload | 1개 | 체인의 **첫** REQUIRE_APPROVAL (amount_limit order 40 < side_effect_policy 50 이라 금액·가맹점 문구가 쓰임) | |
-| 시뮬레이션 `--mode` | print=스크립트 직접 호출 / graph=실제 그래프 | **둘 다 실제 그래프**. print=서사, graph=서사+mermaid+검증 | 직접 호출은 검증 가치가 없음 |
-| 룸 hold 해제 | 거절 시 hold 해제 | TTL(15분) 자동 만료 | 에이전트 툴 3개 제한. 필요하면 C-후속으로 `release_hold` |
-| 병렬 팀(`parallel`/`reducer`) | Send 팬아웃 | **스펙 필드만** 존재, 빌더는 무시 | C8(리뷰 어댑터)에서 구현 |
-| `AliasModelFactory.builder` | provider 생성 | 골격만(NotImplementedError) | C-후속(실모델 연결) — 키·모델 ID 필요 |
+| `ToolSpec.egress` | `list[str]` | `list[EgressRule]`(host/port/protocol/rules) | preset 에 L7 규칙 필요 |
+| `orchestra/state.py` | OrchestraState 등 | 없음. `TaskBrief`/`TeamReport` 는 `hierarchical_tools.py` | 상태는 `Runtime`(승인 장부·이벤트)이 담당 |
+| 멱등성 | 필터가 이전 결과 반환 | 필터는 키 주입만, 중복 방지는 장부 | 필터는 결과를 돌려줄 수 없음 |
+| 결제 금액 | `create_intent(amount)` | `create_payment_intent(hold_ids)`, 서버가 계산 | 금액 위조 방지 |
+| `confirm_booking` | COMMIT | RESERVE | 금전 이동 없음, 이중 승인 방지 |
+| 승인 필터 | payment 도메인 | 코어 `side_effect_policy` + 툴 래퍼 마지막 방어선 | 도메인과 무관하게 보호 |
+| 상주 워커 실행 | `nemoclaw exec` | OpenShell SSH | `exec` 는 입력을 EOF 까지 모음 |
+| 워커 이미지 | `onboard --from` | `openshell sandbox create --from` | NemoClaw 런타임 없는 이미지 |
+| `fs_grep` | 정규식 | 문자열 검색 | 비용을 입력 크기에 비례하게 |
+| 승인 payload | 1개 | 체인의 첫 `REQUIRE_APPROVAL` 것을 사용 | 금액·가맹점 문구가 쓰이도록 순서 지정 |
+| 시뮬레이션 `--mode` | print 는 툴 직접 호출 | 둘 다 실제 그래프(print 는 서사 출력) | 직접 호출은 검증 가치가 없음 |
+| 객실 hold 해제 | 거절 시 해제 | TTL(15분) 자동 만료 | 에이전트당 툴 3개 제한 |
 
-## 4. 알려진 제약 / 주의 (Codex 가 건드리기 전에 읽을 것)
+그 밖의 이탈(승인 값, 감사 로그, 결정 계층)은 `HANDOFF_NEXT.md` 1·4단계에 있다.
 
-1. **interrupt 재개 = 툴 노드 재실행.** `tool_wrapper.run` 에서 `hitl.request()` **앞쪽 코드는 부작용이 없어야** 한다(필터·키 계산만). 이벤트는 `dedupe_key` 로 중복 방지. 이 규칙을 깨면 결제가 2번 일어난다 → `test_approval_resume_runs_capture_exactly_once` 가 지킨다.
-2. **`langgraph_supervisor` 는 멤버마다 `member→supervisor` 고정 엣지를 건다.** handoff 를 쓰는 멤버는 `_detach_to_supervisor` 로 조건부 엣지로 바꿨다. 이 함수를 지우면 팀장이 handoff 도중 끼어든다 → `test_handoff_does_not_wake_team_supervisor_midway`.
-3. **`budget` 필터는 재개 시 카운트가 1~2 늘 수 있다**(보수적으로 설정).
-4. **기본 `ApprovalLedger`/`EventLog`/`MockPaymentProvider` 는 프로세스 메모리.** C22의 `ORCHESTRA_LEDGER=sqlite:///명시적경로`로 장부를 영속화할 수 있으며 HMAC 키 환경변수가 필수다. 원본 ApprovalRecord는 메모리 전용이고 DB에는 HMAC·마스킹된 표시·만료·소비 상태만 저장한다. 로컬 mock 결제의 승인 소비/멱등 기록은 한 트랜잭션이다. LangGraph 체크포인트·HoldStore·모델 큐는 영속화하지 않으므로 전체 워크플로의 재시작 후 resume를 지원한다고 해석하지 않는다. 실제 PG·원격 샌드박스 원자성은 미검증이며 SQLite COMMIT은 로컬 mock/Fake 경로만 허용한다.
-5. `thread_id` 는 전역 변수가 아니라 LangGraph config 에서 읽는다(동시 요청 안전). 새 코드도 `rt.thread_id` 를 쓰지 말 것.
-6. 프롬프트 `file:` 경로는 저장소 루트 기준.
-7. 실모델·실 LangSmith·실 NemoClaw 경로는 **이 환경에서 검증하지 못했다**(`ScriptedChatModel`/`FakeSandboxRunner` 로만 검증). 해당 코드는 `-m integration|langsmith|nemoclaw` 마커로 분리.
-8. C15 작업 브랜치 `13-v1-backend`에서 `AgentBackend`와 v1 구현 추가. `ORCHESTRA_AGENT_BACKEND=v1` 또는 빌더 `backend="v1"`로 선택하며 실무자·팀장 모두 create_agent 사용. 기존 prebuilt(기본) 및 레거시 비계층형 경로에는 경고가 남는다. 기본 5개 시나리오의 툴 순서·승인·최종 답변 parity와 비동기 handoff를 검증하며 실모델은 미검증.
+## 7. 건드리기 전에 알 것
 
-## 5. PR 규칙
-AGENTS.md 의 PR 본문 템플릿을 쓴다. 작업 브랜치는 `04-…` 부터 이어서 번호를 붙인다(`03-orchestra-core` 가 이번 코어 구현).
+1. **interrupt 재개 = 툴 노드 재실행.** `tool_wrapper.run` 에서 `hitl.request()` 앞의 코드는 부작용이 없어야 한다. 깨면 결제가 두 번 된다(`test_approval_resume_runs_capture_exactly_once`).
+2. `_detach_to_supervisor` 를 지우면 팀 내 handoff 중 팀장이 끼어든다(`test_handoff_does_not_wake_team_supervisor_midway`).
+3. `thread_id` 는 LangGraph config 에서 읽는다. 새 코드에서 `rt.thread_id` 를 쓰지 않는다.
+4. 영속 장부(SQLite)의 COMMIT 은 로컬 mock/Fake 경로만 허용한다. 체크포인트·hold·모델 큐는 영속화하지 않는다.
+5. egress 격리 상태는 런타임별 프로세스 메모리다.
+6. 지속 워커는 샌드박스당 요청을 하나씩 처리한다. 시간 제한은 툴이 띄운 하위 프로세스를 끝내지 못한다.
+7. 실모델·실제 LangSmith 서버는 확인하지 않았다. 실설치 확인 범위는 `NEMOCLAW_REALITY.md` §3 이 기준이다.
+8. `budget` 필터는 재개 시 호출 수가 1–2 늘 수 있다. 프롬프트 `file:` 경로는 저장소 루트 기준이다.
