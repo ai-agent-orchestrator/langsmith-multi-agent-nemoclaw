@@ -241,6 +241,21 @@ NEMOCLAW_TRANSPORT=ssh_stream NEMOCLAW_EXEC_VERIFIED=1 \
 **실설치에서는 아직 실행하지 않았다.** 이 점검은 읽기 툴의 거부 규칙 확인이며 Landlock·네트워크
 격리의 증거는 아니다. 정책 변경·샌드박스 생성/삭제·이미지 변경은 하지 않는다.
 
+### 3.7 시간 제한 모듈 점검 도구 — **실설치 미확인**
+
+`python scripts/nemoclaw_deadline_check.py`는 SSH 표준입력으로 probe를 보내 이미지에 설치된
+`orchestra.sandbox.nemoclaw.deadline.tool_deadline`을 불러온다. 정상 종료, 1초 제한의
+`ToolDeadlineExceeded`(약 1–2초), `BaseException`까지 삼키는 반복의 강제 종료(1초 + 유예 0.5초)를
+각각 별도 자식 프로세스에서 실행한다. 자식이 기한을 넘기면 점검 프로세스가 종료하고 실패로 센다.
+
+**시간 제한 모듈을 샌드박스에서 확인하는 것이며 워커 요청 전 구간 확인은 아니다.**
+툴이 생성한 하위 프로세스의 종료도 증명하지 않는다. 출력은 `DEADLINE=PASS|FAIL|INCOMPLETE`,
+종료 코드는 0/1/2다. 모듈이 없는 오래된 이미지, 연결 실패, 형식이 잘못된 응답은 `INCOMPLETE`다.
+샌드박스의 임의 출력은 표시하지 않는다. 워커 허용 툴·이미지·정책 설정은 바꾸지 않는다.
+
+로컬 Python의 실제 시간 제한 모듈과 자식 프로세스로 오프라인 왕복·실패 주입을 검증한다
+(`tests/test_deadline_check.py`). **실설치에서는 아직 실행하지 않았다.**
+
 ### 점검 절차
 ```bash
 bash -l scripts/nemoclaw_lock_doctor.sh       # 잠금 상태 먼저
