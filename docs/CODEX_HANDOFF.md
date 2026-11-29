@@ -3,42 +3,68 @@
 > 기준일 2026-11-29 · 기준 코드 `main` `24201f6` · 작업 규칙 [`AGENTS.md`](../AGENTS.md) · 설계 [`DESIGN.md`](DESIGN.md) · 진행 기록 [`HANDOFF_NEXT.md`](HANDOFF_NEXT.md) · 실측 [`NEMOCLAW_REALITY.md`](NEMOCLAW_REALITY.md)
 > 분담: **Claude 설계·검수, Codex 코드.** 이전 판의 C1–C15 는 끝났다(원문은 git 이력).
 
-**Codex 가 할 일은 §2 의 T1–T5 다.** §3–§5 는 하지 않는다.
+**Codex 가 할 일은 §2 의 T1–T5 다. 중간에 묻거나 멈추지 말고 이어서 끝낸 뒤 한 번만 보고한다.** 진행·중단 기준은 §1. §3–§5 는 하지 않는다.
 
 ## 0. 시작
 
-Linux 또는 WSL2, **Python 3.11 이상**. 2026-11-29 에 3.11.18 과 3.14.4 에서 아래 검사가 같은 결과였다. 따로 3.11 을 설치할 필요는 없다.
-CI 는 3.11 이므로 3.12 이후에만 있는 문법·API 는 쓰지 않는다. 워크스페이스 툴은 POSIX 기능을 쓰므로 WSL 에서는 홈 디렉터리 아래에 클론한다(`/mnt/c` 는 확인하지 않았다).
+Linux 또는 WSL2, **Python 3.11 이상**(3.11.18·3.14.4 확인, 따로 설치할 필요 없음). CI 는 3.11 이므로 3.12 이후에만 있는 문법·API 는 쓰지 않는다. WSL 에서는 홈 디렉터리 아래에서 작업하고 다른 체크아웃은 건드리지 않는다.
+
+**준비** (그대로 실행)
 
 ```bash
-git switch main && git pull
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-export PYTHONDONTWRITEBYTECODE=1
-python -B scripts/intake_gate.py --static      # 테스트보다 먼저. third_party 에 __pycache__ 가 있으면 실패한다
-ruff check . && mypy orchestra
-pytest -q
-python -I examples/simulate_hierarchical.py --mode print
-python -I examples/simulate_hierarchical.py --mode graph --sandbox fake --security-mode closed
-python -m orchestra.observability.showcase all --offline
-python scripts/gen_nemoclaw_presets.py --check
-python scripts/sync_third_party.py --check
-python scripts/security_gate.py
+[ -d ~/orchestra-codex ] || git clone https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw ~/orchestra-codex
+cd ~/orchestra-codex && git fetch origin
+git switch codex/t1-t5 2>/dev/null || git switch -c codex/t1-t5 --no-track origin/main
+git merge --no-edit origin/main
+[ -d .venv ] || python3 -m venv .venv
+. .venv/bin/activate && pip install -e ".[dev]"
 ```
 
-기준 결과(Linux, 2026-11-29, `main`): 일반 사용자는 **`730 passed, 4 deselected`**(CI 와 같음). root 는 권한 테스트 1개(`tests/test_stop_file.py`)를 건너뛰어 `729 passed, 1 skipped, 4 deselected`. 시작할 때 이와 다르면 코드를 고치기 전에 보고한다.
+**전체 검사** (시작할 때, 항목마다, 마지막에)
+
+```bash
+cd ~/orchestra-codex && . .venv/bin/activate && export PYTHONDONTWRITEBYTECODE=1 \
+&& find third_party -name __pycache__ -type d -prune -exec rm -rf {} + \
+&& python -B scripts/intake_gate.py --static \
+&& ruff check . && mypy orchestra \
+&& pytest -q \
+&& python -I examples/simulate_hierarchical.py --mode print \
+&& python -I examples/simulate_hierarchical.py --mode graph --sandbox fake --security-mode closed \
+&& python -m orchestra.observability.showcase all --offline \
+&& python scripts/gen_nemoclaw_presets.py --check \
+&& python scripts/sync_third_party.py --check \
+&& python scripts/security_gate.py \
+&& echo CHECKS=PASS
+```
+
+통과 기준은 `CHECKS=PASS`(실패 0)다. 테스트 개수는 참고값이다: 2026-11-29 `main` 에서 일반 사용자 `730 passed, 4 deselected`, root `729 passed, 1 skipped, 4 deselected`. **개수가 달라도 실패가 없으면 진행**하고 실제 값을 PR 에 적는다.
 
 ## 1. 지켜야 할 것 (AGENTS.md 에 더해)
 
 | 구분 | 규칙 |
 |---|---|
-| 브랜치 | `main` 에서 `codex/t<번호>-<이름>`. 항목 1개 = PR 1개. **merge 하지 않는다**(검수 후 대표가 결정) |
-| 테스트 | 기존 테스트는 수정·삭제하지 않는다. 새 동작에는 새 테스트. 기존 테스트를 바꿔야 풀리면 멈추고 보고한다 |
+| 브랜치 | `codex/t1-t5` 하나. 항목마다 commit, 끝에 **PR 1개**. **merge 하지 않는다**(검수 후 대표가 결정) |
+| 테스트 | 기존 테스트는 수정·삭제하지 않는다. 새 동작에는 새 테스트 |
 | 실설치 | `nemoclaw`·`openshell` 명령 실행, 정책 변경, 샌드박스 생성·삭제를 하지 않는다. `policy set` 금지 |
 | 워커 | 요청 형식에 실행 함수·승인 플래그·명령을 추가하지 않는다. COMMIT 거부 유지. 점검용 툴을 허용 툴 표에 넣지 않는다 |
 | 샌드박스 정책 | `nemoclaw/policy-worker.yaml` 의 `network_policies: {}`, `compatibility: hard_requirement` 유지 |
 | 점검 출력 | 샌드박스가 돌려준 문자열은 신뢰하지 않는다. 정해진 형식만 출력하고, 확인하지 못한 것은 PASS 로 세지 않는다 |
 | 문서 | 실설치에서 돌리지 않은 것은 "미확인". 공개 저장소이므로 개인 경로·사용자명·키·비공개 자료를 쓰지 않는다 |
+
+### 진행·중단 기준
+
+| 상황 | 처리 |
+|---|---|
+| 개수·버전·경고가 문서와 다르지만 실패는 없음 | 진행. PR 에 적는다 |
+| 내가 만든 변경 때문에 검사가 실패 | 고치고 다시 검사 |
+| 항목을 끝내려면 기존 테스트나 §1 규칙을 바꿔야 함, 또는 문서의 전제가 코드와 다름 | **그 항목만 건너뛴다.** 그 항목의 변경을 되돌리고 이유를 PR 에 적은 뒤 다음 항목 |
+| 설계가 모호함 | 변경이 작고 실패 시 차단되는 쪽을 고르고 "설계 이탈"에 적는다 |
+| 시작 검사에서 실패, 또는 도구 설치에 관리자 권한이 필요 | 전체 중단, 보고 |
+| push 나 PR 생성이 안 됨 | commit 은 남기고, 비교 URL 이나 오류를 보고 |
+
+### 마무리
+
+전체 검사 통과 → push → PR 1개(`AGENTS.md` 본문 템플릿 + 항목별 `완료`/`건너뜀(이유)` 표) → CI 가 실패하면 고쳐서 다시 push → 보고 1회. 3번 고쳐도 실패하면 그 상태를 보고한다.
 
 ## 2. 할 일 (T1 → T5)
 
@@ -87,9 +113,9 @@ python scripts/security_gate.py
 
 ### T3. `orchestra/security/ingestion.py` 제거
 
-- **먼저 확인:** `admit_plugin`·`security.ingestion` 을 코드·테스트·스크립트에서 부르는 곳이 없는지. 있으면 지우지 말고 보고
+- **먼저 확인:** `admit_plugin`·`security.ingestion` 을 코드·테스트·스크립트에서 부르는 곳이 없는지. 있으면 지우지 말고 건너뜀
 - **함께:** `HANDOFF_NEXT.md` 4단계의 "아직 연결하지 않은 것" 갱신
-- **완료 조건:** §0 검사 전부 통과. `intake.py`·`scanner.py` 의 동작은 바꾸지 않는다
+- **완료 조건:** §0 전체 검사 통과. `intake.py`·`scanner.py` 의 동작은 바꾸지 않는다
 
 ### T4. `review_kept_ratio` feedback
 
@@ -101,7 +127,7 @@ python scripts/security_gate.py
 
 - **만들 것:** `orgs/concert_payment.yaml`(concert_demo + payment), `scenarios/concert_payment_approved.yaml`, `scenarios/concert_payment_rejected.yaml`, 테스트
 - **흐름:** 좌석 `hold_seats` → `create_payment_intent(hold_ids)` → 승인 → `capture_payment` → `confirm_booking`. 설계의 `book_tickets` 는 만들지 않고 payment 의 확정 툴을 쓴다(설계 이탈로 기록)
-- **완료 조건:** 승인 시 capture 정확히 1회, 거절 시 0회. 여행 결제와 같은 결제 필터가 적용됨. `orchestra/` 변경 0(필요해지면 멈추고 보고). `test_core_never_imports_domains`, 두 백엔드 동일성 테스트, preset drift 검사 통과. README·문서의 시나리오 수 갱신(두 언어)
+- **완료 조건:** 승인 시 capture 정확히 1회, 거절 시 0회. 여행 결제와 같은 결제 필터가 적용됨. `orchestra/` 변경 0(필요해지면 건너뜀). `test_core_never_imports_domains`, 두 백엔드 동일성 테스트, preset drift 검사 통과. README·문서의 시나리오 수 갱신(두 언어)
 
 ## 3. 설계 후에 착수 (지금 코드를 쓰지 않는다)
 
