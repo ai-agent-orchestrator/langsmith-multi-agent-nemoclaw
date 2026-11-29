@@ -32,7 +32,7 @@ def test_probe_roundtrip_uses_real_deadline_in_three_children(capsys):
 
 @pytest.mark.parametrize("case", probe.CASES)
 def test_immediate_false_success_is_rejected(case):
-    source = 'print({"normal":"NORMAL", "interrupt":"EXCEEDED", "hard_exit":"ARMED"}[__import__("sys").argv[1]])'
+    source = 'import time;print("READY", time.monotonic());print({"normal":"NORMAL", "interrupt":"EXCEEDED", "hard_exit":"ARMED"}[__import__("sys").argv[1]])'
     assert probe.check_case(case, source=source) == ("PASS" if case == "normal" else "FAIL")
 
 
@@ -62,6 +62,16 @@ def test_an_observed_failure_is_not_hidden_by_unknown_or_nonzero_exit():
 def test_a_crashed_probe_cannot_pass():
     data = {"checks": dict.fromkeys(probe.CASES, "PASS")}
     assert check.judge(json.dumps(data).encode(), 1) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("case", probe.CASES)
+def test_child_startup_time_is_excluded(case):
+    source = probe.CHILD.replace("case = sys.argv[1]", "time.sleep(1.1)\ncase = sys.argv[1]")
+    assert probe.check_case(case, source=source) == "PASS"
+
+
+def test_missing_readiness_timestamp_cannot_pass():
+    assert probe.check_case("normal", source='print("NORMAL")') == "FAIL"
 
 
 def test_launcher_failure_does_not_print_untrusted_details(capsys):

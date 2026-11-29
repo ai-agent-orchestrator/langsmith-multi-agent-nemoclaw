@@ -218,6 +218,23 @@ def test_no_configuration_runs_no_external_cli(monkeypatch, capsys):
     assert capsys.readouterr().out.endswith("WORKSPACE=INCOMPLETE\n")
 
 
+@pytest.mark.parametrize("missing,reason", [
+    ("NEMOCLAW_TRANSPORT", "transport_not_ssh_stream"),
+    ("NEMOCLAW_EXEC_VERIFIED", "exec_not_verified"),
+    ("ORCHESTRA_CAPABILITY_KEY_FILE", "capability_key_missing"),
+])
+def test_missing_prerequisite_has_fixed_reason(monkeypatch, capsys, missing, reason):
+    monkeypatch.setenv("NEMOCLAW_TRANSPORT", "ssh_stream")
+    monkeypatch.setenv("NEMOCLAW_EXEC_VERIFIED", "1")
+    monkeypatch.setenv("ORCHESTRA_CAPABILITY_KEY_FILE", "placeholder")
+    monkeypatch.delenv(missing)
+    monkeypatch.setattr(check.subprocess, "Popen", lambda *a, **k: pytest.fail("unexpected CLI"))
+    assert check.main() == 2
+    output = capsys.readouterr().out
+    assert output.startswith(f"REASON={reason}\n")
+    assert output.endswith("WORKSPACE=INCOMPLETE\n")
+
+
 def test_cli_uses_bootstrap_closed_mode_and_explorer_grants(installation, monkeypatch, capsys):
     from orchestra.sandbox.nemoclaw import bootstrap
 

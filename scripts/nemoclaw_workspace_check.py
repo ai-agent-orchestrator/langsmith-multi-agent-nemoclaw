@@ -192,21 +192,26 @@ def main() -> int:
     results = dict.fromkeys(CHECKS, "UNKNOWN")
     runner = None
     try:
-        if (os.environ.get("NEMOCLAW_TRANSPORT") != "ssh_stream"
-                or os.environ.get("NEMOCLAW_EXEC_VERIFIED") != "1"
-                or not os.environ.get("ORCHESTRA_CAPABILITY_KEY_FILE")):
-            return report(results)
+        for available, reason in (
+            (os.environ.get("NEMOCLAW_TRANSPORT") == "ssh_stream", "transport_not_ssh_stream"),
+            (os.environ.get("NEMOCLAW_EXEC_VERIFIED") == "1", "exec_not_verified"),
+            (bool(os.environ.get("ORCHESTRA_CAPABILITY_KEY_FILE")), "capability_key_missing"),
+        ):
+            if not available:
+                print(f"REASON={reason}")
+                return report(results)
         org = load_org(ROOT / "orgs/claude_dev.yaml")
         resolved = resolve(org, build_packs(org.domains, {}))
         grants = {agent.name: set(agent.tools) for agent in resolved.org.agents.values()}
         runner = make_runner([spec for _, spec in resolved.tools.values()], grants, security_mode="closed")
         # Check policy and signing prerequisites before making any fixtures.
         if runner.authority is None or runner.transport is None or not runner.status(BOX)["ok"]:
+            print("REASON=runner_not_ready")
             return report(results)
         launcher = OpenShellSshLauncher(runner.cli, ssh=os.environ.get("SSH_BIN", "ssh"))
         results = run_checks(runner, ProbeSession(launcher, uuid4().hex))
     except Exception:
-        pass
+        print("REASON=prerequisite_check_failed")
     finally:
         if runner is not None and runner.transport is not None:
             close = getattr(runner.transport, "close", None)

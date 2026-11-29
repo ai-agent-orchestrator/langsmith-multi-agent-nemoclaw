@@ -13,6 +13,7 @@ from ..security.decision import Decision, DecisionAction, ReasonCode
 from .masking import mask_any
 from .client import SafeClient, make_client, security_mode
 from .safe import safe_call
+from .background import review_sender
 
 _CLIENT: ContextVar[Any] = ContextVar("orchestra_trace_client", default=None)
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -154,11 +155,17 @@ class Observation:
         if (type(kept) is not int or type(dropped) is not int or kept < 0 or dropped < 0
                 or kept + dropped == 0):
             return
-        metadata = {"kept": kept, "dropped": dropped}
-        context = nullcontext() if safe_call(get_current_run_tree) is not None else self.scope()
-        with context, span("review:counts", metadata=metadata, client=self.client) as tree:
-            if tree is not None:
-                safe_call(self.client.create_feedback, str(tree.id), "review_kept_ratio", score=kept / (kept + dropped))
+        # Capture only validated counts and the transport, never the review or request context.
+        client, mode = self.client, self.mode
+
+        def deliver() -> None:
+            metadata = {"kept": kept, "dropped": dropped}
+            with tracing_scope(mode, client), span("review:counts", metadata=metadata, client=client) as tree:
+                if tree is not None:
+                    safe_call(client.create_feedback, str(tree.id), "review_kept_ratio",
+                              score=kept / (kept + dropped), stop_after_attempt=1)
+
+        safe_call(review_sender.submit, deliver)
 
     def scope(self) -> Any:
         """Return an isolated per-invocation tracing context."""

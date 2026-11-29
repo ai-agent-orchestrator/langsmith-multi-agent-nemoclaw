@@ -12,6 +12,7 @@ CHILD = '''
 import sys, time
 from orchestra.sandbox.nemoclaw.deadline import tool_deadline, ToolDeadlineExceeded
 case = sys.argv[1]
+print("READY", time.monotonic(), flush=True)
 if case == "normal":
     with tool_deadline(1, hard_exit_after_s=0.5):
         time.sleep(0.01)
@@ -35,7 +36,6 @@ else:
 
 def check_case(case: str, *, source: str = CHILD, timeout_s: float = 4) -> str:
     """Count only the expected exit, output and elapsed interval as proof of the installed timer."""
-    start = time.monotonic()
     try:
         result = subprocess.run([sys.executable, "-I", "-c", source, case], shell=False,
                                 capture_output=True, timeout=timeout_s)
@@ -43,13 +43,21 @@ def check_case(case: str, *, source: str = CHILD, timeout_s: float = 4) -> str:
         return "FAIL"
     except (OSError, subprocess.SubprocessError):
         return "UNKNOWN"
-    elapsed = time.monotonic() - start
+    finished = time.monotonic()
+    ready, separator, output = result.stdout.partition(b"\n")
+    try:
+        label, timestamp = ready.split()
+        elapsed = finished - float(timestamp)
+    except (ValueError, OverflowError):
+        return "FAIL"
+    if not separator or label != b"READY" or not 0 <= elapsed <= timeout_s:
+        return "FAIL"
     if case == "normal":
-        valid = result.returncode == 0 and result.stdout == b"NORMAL\n" and elapsed < 1
+        valid = result.returncode == 0 and output == b"NORMAL\n" and elapsed < 1
     elif case == "interrupt":
-        valid = result.returncode == 0 and result.stdout == b"EXCEEDED\n" and 0.8 <= elapsed <= 2
+        valid = result.returncode == 0 and output == b"EXCEEDED\n" and 0.8 <= elapsed <= 2
     else:
-        valid = result.returncode == 1 and result.stdout == b"ARMED\n" and 1.3 <= elapsed <= 2.5
+        valid = result.returncode == 1 and output == b"ARMED\n" and 1.3 <= elapsed <= 2.5
     return "PASS" if valid and not result.stderr else "FAIL"
 
 

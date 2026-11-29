@@ -2,15 +2,24 @@
 from __future__ import annotations
 
 import json
+import time
 from unittest.mock import Mock
 
 import pytest
 
 from orchestra.observability.client import SafeClient, make_client
 from orchestra.observability.tracing import Observation
+from orchestra.observability.background import review_sender
 from orchestra.runtime import EventLog
 from orchestra.simulation import check_expect, run_scenario
 from tests import test_langsmith_offline as wire
+
+
+def wait_for_delivery():
+    deadline = time.monotonic() + 4
+    while review_sender.queue.unfinished_tasks and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert review_sender.queue.unfinished_tasks == 0
 
 
 @pytest.fixture(name="receiver")
@@ -31,6 +40,7 @@ def test_count_feedback_has_exact_ratio_and_no_review_content(receiver):
     _, events = observation(endpoint)
     # Extra fields cannot cross this observation boundary, even when a caller includes them.
     events.add("review_counts", kept=3, dropped=4, file="private-file.py", summary="private-review-summary")
+    wait_for_delivery()
     payloads = [(path, json.loads(body)) for path, body in requests if body]
     feedback = [body for path, body in payloads if path == "/feedback"]
     assert len(feedback) == 1
@@ -70,6 +80,7 @@ def test_zero_and_one_ratios_are_real_feedback(receiver, kept, dropped, score):
     endpoint, requests = receiver
     _, events = observation(endpoint)
     events.add("review_counts", kept=kept, dropped=dropped)
+    wait_for_delivery()
     feedback = [json.loads(body) for path, body in requests if path == "/feedback"]
     assert len(feedback) == 1 and feedback[0]["score"] == score
 
@@ -89,6 +100,7 @@ def test_feedback_client_failure_does_not_change_the_review_result():
     raw.create_feedback.side_effect = RuntimeError("private error")
     observer = Observation(org="demo", mode="masked", enabled=True, client=SafeClient(raw, "masked"))
     result = run_scenario("pr_review_parallel", observation=observer)
+    wait_for_delivery()
     assert raw.create_feedback.called
     assert check_expect(result) == []
     assert result.final == baseline.final
@@ -102,8 +114,10 @@ def test_metric_listener_registration_does_not_duplicate_feedback():
     result = run_scenario("pr_review_parallel", observation=observer)
     observer.service(result.app)
     assert len(result.app.runtime.events.listeners) == 1
+    wait_for_delivery()
     count = raw.create_feedback.call_count
     result.events.add("review_counts", kept=1, dropped=1)
+    wait_for_delivery()
     assert raw.create_feedback.call_count == count + 1
 
 
@@ -112,4 +126,5 @@ def test_ratio_before_sdk_serialization_is_kept_over_total():
     raw.tracing_queue = None
     observer = Observation(org="demo", mode="masked", enabled=True, client=SafeClient(raw, "masked"))
     observer.report_review_counts({"kept": 3, "dropped": 4})
+    wait_for_delivery()
     assert raw.create_feedback.call_args.kwargs["score"] == pytest.approx(3 / 7)
