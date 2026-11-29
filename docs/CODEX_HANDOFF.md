@@ -26,7 +26,7 @@ python scripts/sync_third_party.py --check
 python scripts/security_gate.py
 ```
 
-기준 결과(Linux, 2026-11-29): `729 passed, 1 skipped, 4 deselected`. 시작할 때 다르면 코드를 고치기 전에 보고한다.
+기준 결과(Linux, 2026-11-29, `main`): 일반 사용자는 **`730 passed, 4 deselected`**(CI 와 같음). root 는 권한 테스트 1개(`tests/test_stop_file.py`)를 건너뛰어 `729 passed, 1 skipped, 4 deselected`. 시작할 때 이와 다르면 코드를 고치기 전에 보고한다.
 
 ## 1. 지켜야 할 것 (AGENTS.md 에 더해)
 
