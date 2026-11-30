@@ -1,8 +1,41 @@
 # Multi-Agent Orchestration Security Controls (NemoClaw line)
 
-What each branch adds and why. Branch names are shown without the `nemoclaw/` prefix.
+What each branch adds and why. In #12–#37 branch names are shown without the `nemoclaw/` prefix (#15 keeps it, to tell it apart from #1).
 
 > This table describes the purpose of each branch. It does not state that every control is active in the latest code or verified on a real installation.
+
+- [A. Runtime guards](#a-runtime-guards-18) (#1–#8)
+- [B. Design and roadmap documents](#b-design-and-roadmap-documents-915) (#9–#15)
+- [C. Multi-agent orchestration, NemoClaw line](#c-multi-agent-orchestration-nemoclaw-line-1637) (#16–#37)
+
+In #1–#15 the tag shows what exists: **[Code]** source code, **[Design]** a written plan only, **[Docs]** documents, **[Archive]** kept history. #1–#11 come from earlier security architecture work, and those branches are not in this repository. Code for #2–#7 is in [legal-ai-intake-system](https://github.com/ai-agent-orchestrator/legal-ai-intake-system) (Java); the Python actions in #8, which also cover parts of #2–#6, are in [legal-intake-fastapi-lab](https://github.com/ai-agent-orchestrator/legal-intake-fastapi-lab).
+
+## A. Runtime guards (#1–#8)
+
+| # | Branch | What it does and why it matters | Priority |
+|---|---|---|---|
+| 1 | `main` | **[Design + code]** The baseline: a design with four guards (single request, session risk, cost, private output), reason codes and metrics. Rows 2–8 detail its parts. **Why:** Every later control is compared against one agreed starting point. | 🔴 High |
+| 2 | `feature/fixed-guard` | **[Code]** Rule lists block a single risky request before it reaches the model: jailbreak, prompt injection, requests for secrets or personal data, login bypass, legal harm and off-topic questions. **Why:** A cheap first line of defence that stops obvious attacks with a reason and no model cost. | 🔴 High |
+| 3 | `feature/dynamic-metric-guard` | **[Code]** Counts risky events per session and blocks the session at a threshold. The Java version weights each reason and also blocks on repeats. **Why:** Repeated or reworded attacks can slip through when each message is judged alone. | 🔴 High |
+| 4 | `feature/cost-control` | **[Code]** Limits input length, estimates tokens, and reserves money against monthly, daily and session budgets before a paid call. The whole request is checked before the first paid step. **Why:** Runaway token cost or abuse can take a service down even without a data breach. | 🔴 High |
+| 5 | `feature/reason-code` | **[Code]** Blocks and limits carry a standard reason code, such as `BLOCKED_JAILBREAK` or `COST_LIMIT_BLOCKED`. **Why:** Operators, auditors and users get the same explanation for the same decision. | 🟠 Medium |
+| 6 | `feature/audit-log` | **[Code]** Records failed and denied access, agent risk decisions and incidents. The Python actions keep risk events as trace ID, stage and reason only. **Why:** Security decisions need a trail that can be investigated later. | 🔴 High |
+| 7 | `feature/prometheus-metric` | **[Code]** Publishes block, risk and cost metrics for Prometheus and charts guard activity over time on an operator view. **Why:** A team cannot respond to an attack it cannot see. | 🟠 Medium |
+| 8 | `feat/python-security-actions` | **[Code]** Nine tested Python actions: context check, session risk, input policy, personal-data masking, generation admission, budget reservation, output policy, marketing wording review and risk-event recording. **Why:** Turns guard design into small functions that can be run and tested. | 🔴 High |
+
+## B. Design and roadmap documents (#9–#15)
+
+| # | Branch | What it does and why it matters | Priority |
+|---|---|---|---|
+| 9 | `claude/next-step-extension` | **[Design]** An allow / ask / deny JSON contract that sits outside the agent runtime and denies when unreachable, with per-agent identity and budgets, delegation limits and a kill switch. **Why:** The security policy should survive a change of agent runtime. | 🟠 Medium |
+| 10 | `claude/top-tier-security-roadmap` | **[Docs + reference code]** Eight zero-trust principles for an agent mesh, a threat-to-control table, a staged roadmap, nine NemoClaw hardening items, and a non-standalone code snapshot with file hashes and a software bill of materials. **Why:** Maps the new trust boundaries between agents: handoffs, tool results and plugins. | 🟠 Medium |
+| 11 | `docs/redteam-regression-design` | **[Design]** A plan for layered attack datasets based on PayloadsAllTheThings, including Korean and encoded variants, false-positive measurement and a CI gate. Comes with OpenClaw study notes and legal and medical controls. **Why:** A rule change must not silently reopen an attack that was blocked before. | 🔴 High |
+| 12 | `04-readme-bilingual-security` | **[Docs]** English and Korean README and a security roadmap: zero-trust principles, NemoClaw hardening NS1–NS9 and scanner integration S1–S8. **Why:** The first written security plan for this line. | 🟢 Low |
+| 13 | `05-homework-security` | **[Docs]** Defines the security tasks: R0–R4 for checking NemoClaw against reality and O1–O4 for optional operating controls. **Why:** Fixes the scope and the finish line of the next build step. | 🟢 Low |
+| 14 | `09-codex-handoff-next` | **[Docs]** A handoff note listing what is finished, what remains and the working rules. **Why:** The next developer or agent does not rebuild finished work or drift from the design. | 🟢 Low |
+| 15 | `nemoclaw/main` | **[Archive]** The original line's `main`, kept at the same commit as `09-codex-handoff-next`. It is not this repository's current `main`. **Why:** Preserves the original history. | 🟢 Low |
+
+## C. Multi-agent orchestration, NemoClaw line (#16–#37)
 
 | # | Branch | What it does and why it matters | Priority |
 |---|---|---|---|
