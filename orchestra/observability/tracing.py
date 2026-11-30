@@ -16,6 +16,7 @@ from .safe import safe_call
 from .background import review_sender
 
 _CLIENT: ContextVar[Any] = ContextVar("orchestra_trace_client", default=None)
+_DOTTED_ORDER = re.compile(r"[0-9TZ]+[0-9a-f-]{36}(\.[0-9TZ]+[0-9a-f-]{36})*")
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 
 
@@ -155,15 +156,24 @@ class Observation:
         if (type(kept) is not int or type(dropped) is not int or kept < 0 or dropped < 0
                 or kept + dropped == 0):
             return
-        # Capture only validated counts and the transport, never the review or request context.
+        # Retain only a bounded correlation string, never the run tree or its baggage.
+        parent = safe_call(get_current_run_tree)
+        dotted_order = safe_call(getattr, parent, "dotted_order", None)
+        if not isinstance(dotted_order, str) or len(dotted_order) > 2048 or not _DOTTED_ORDER.fullmatch(dotted_order):
+            dotted_order = None
         client, mode = self.client, self.mode
 
         def deliver() -> None:
             metadata = {"kept": kept, "dropped": dropped}
-            with tracing_scope(mode, client), span("review:counts", metadata=metadata, client=client) as tree:
-                if tree is not None:
-                    safe_call(client.create_feedback, str(tree.id), "review_kept_ratio",
-                              score=kept / (kept + dropped), stop_after_attempt=1)
+            with tracing_scope(mode, client, parent={"langsmith-trace": dotted_order} if dotted_order else None):
+                # Header reconstruction uses the SDK default transport; children inherit it.
+                parent_run = safe_call(get_current_run_tree)
+                if parent_run is not None:
+                    safe_call(setattr, parent_run, "ls_client", client)
+                with span("review:counts", metadata=metadata, client=client) as tree:
+                    if tree is not None:
+                        safe_call(client.create_feedback, str(tree.id), "review_kept_ratio",
+                                  score=kept / (kept + dropped), stop_after_attempt=1)
 
         safe_call(review_sender.submit, deliver)
 
