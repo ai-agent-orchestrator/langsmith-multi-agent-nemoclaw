@@ -104,9 +104,10 @@ python scripts/sync_third_party.py --check
 > - `reason_code`: 관측을 켠 서비스에서 차단·샌드박스 실패마다 `security:decision` run 의 metadata 로 남는다. 사유 원문·인자는 보내지 않는다. closed 모드는 보내지 않는다(`tests/test_decision_tracing.py`). 실제 LangSmith 서버 확인은 안 했다.
 > - 도입 게이트: CI(`security.yml`)와 플러그인 카탈로그 로딩에 연결했다. 잠금과 다르거나 목록에 없는 플러그인은 카탈로그에서 빠지고 `errors` 에 남는다. `__pycache__` 는 카탈로그만 무시한다.
 >
+> **T3 정리 (2026-11-29):** 호출처가 없고 도입 게이트와 겹치던 `orchestra/security/ingestion.py`를 제거했다. `intake.py`·`scanner.py` 동작은 바꾸지 않았다.
+>
 > **아직 연결하지 않은 것:**
 > - `FailClosedClient`/`ChainDecisionClient` 는 계약만 있다. 외부 결정 서비스가 없다.
-> - `ingestion.admit_plugin` 은 어디서도 부르지 않으며 도입 게이트와 범위가 겹친다.
 >
 > 아래는 당시 명세 기록이다.
 
@@ -128,3 +129,19 @@ python scripts/sync_third_party.py --check
 - **바꾸면 안 되는 것:** `policy set` 금지(전체 교체). 정책 변경·이미지 재생성·프리셋 제거는 사용자 승인 후. 비밀값·`.env` 커밋 금지. 사용자 PC 경로나 사용자명 같은 개인 정보는 공개 저장소 문서에 쓰지 않는다.
 - **점검 도구:** `scripts/nemoclaw_probe.sh`(읽기 전용 실측), `nemoclaw_hang_diag.sh`(멈춤 지점), `nemoclaw_lock_doctor.sh`(잠금). 결과는 사용자 Windows 폴더 `nemoclaw-probe\`에 저장된다.
 - **PR 규칙:** `AGENTS.md`의 PR 본문 템플릿(무엇을 / 설계서 대응 절 / 검증 기록 / 설계 이탈 / 실행 결과).
+
+## T4 — 리뷰 유지 비율 feedback (2026-11-29, 오프라인)
+
+병렬 팀이 `review_document`의 최종 개수만 `review_counts` 이벤트(`kept`, `dropped`)로 남긴다.
+관측 리스너는 `review:counts` run에 `review_kept_ratio = kept / (kept + dropped)` feedback을
+`safe_call()`로 보낸다. 원본 리뷰의 파일명·요약은 이 이벤트와 feedback에 포함하지 않는다.
+빈 결과는 전송하지 않으며 closed·관측 꺼짐은 0바이트, 전송 실패는 리뷰 응답에 영향이 없다.
+루프백 수신 서버와 실제 병렬 리뷰로 검증하며 실제 LangSmith 서버는 미확인이다.
+
+## T5 — 콘서트 결제 도메인 교체 (2026-11-29, 오프라인)
+
+`orgs/concert_payment.yaml`과 승인·거절 시나리오를 추가해 공용 hold 저장소와 기존 payment 팩을 조합했다.
+현재 시나리오는 11개다(approved/rejected 2개 포함). 승인 시 capture 정확히 1회·예약 확정,
+거절 시 capture 0회·확정 없음이며 여행과 같은 결제 필터를 사용한다. 두 백엔드와 preset drift를 검사한다.
+T5에서 `orchestra/` 변경은 없다. 설계 §11.5·§12.3의 `book_tickets` 대신 기존 payment의
+`confirm_booking`을 쓴다. 실제 결제·실설치는 미확인이다.

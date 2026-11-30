@@ -212,6 +212,50 @@ ORCHESTRA_NEMOCLAW_LIVE_SANDBOX=orchestra-code ORCHESTRA_CAPABILITY_KEY_FILE="$H
 
 **자원 상한 (OpenShell 0.0.116 소스·문서 확인):** `openshell sandbox create --cpu <2|0.5|500m> --memory <512Mi|2Gi>`. Docker 드라이버는 컨테이너의 `NanoCpus`·`Memory` 로 적용한다. `Memory` 만 지정하므로 Docker 기본값에 따라 호스트에 swap 이 있으면 그만큼 더 쓸 수 있다. 프로세스 수 상한은 드라이버 기본 2048 이다. 설치 스크립트는 값이 있을 때만 전달하고, 단위 없는 메모리 값은 바이트로 해석되므로 거절한다. 상한을 넘었을 때 실설치에서 어떻게 실패하는지는 확인하지 않았다.
 
+### 3.6 파일 읽기 툴 점검 도구 — **실설치 미확인**
+
+`scripts/nemoclaw_workspace_check.py`는 기존 `orchestra-code`에만 접속한다. SSH 표준입력으로
+`workspace_probe.py`를 보내 `/sandbox/workspace`와 `/tmp` 아래 임의 이름의 새 시험 디렉터리를
+만들고, 호스트의 기존 러너(정책 확인·마스터 키로 서명·`ssh_stream`)를 통해 `code_explorer` 권한으로
+`fs_read`·`fs_list`·`fs_glob`·`fs_grep`를 호출한다. 점검용 툴·실행 함수·승인 플래그를 워커 요청에 추가하지 않는다.
+
+일반 파일과 하위 파일의 내용·목록·glob·grep를 대조하고, 심볼릭 링크·하드 링크 쌍·`.env`·`x.pem`·
+상위/절대 경로는 `path_not_allowed`, 2,000,000바이트 초과 파일은 `file_too_large`, 바이너리는
+`not_text`인지 확인한다. 목록·glob의 숨김 규칙과 모든 응답의 가짜 표식 유출도 검사한다.
+시험 파일은 샌드박스 안에서 만들며, 호스트 파일을 올리는 일반 기능은 아니다.
+
+probe는 워커 호출 동안 연결을 유지하며, 끝나거나 호스트가 입력을 닫으면 자신이 만든 디렉터리만
+정리한다. 중간 실패에도 정리를 시도하며, 정리 성공 응답과 정상 종료를 확인하지 못하면 통과로 세지 않는다.
+강제 종료·연결 장애로 정리 확인이 안 되면 `INCOMPLETE`이므로 잔여 시험 디렉터리는 사용자가 확인해야 한다.
+출력은 고정된 `CHECK <이름> PASS|FAIL|UNKNOWN`과 마지막 `WORKSPACE=PASS|FAIL|INCOMPLETE`,
+종료 코드는 각각 0/1/2다. 샌드박스의 임의 문자열·파일 내용은 출력하지 않는다.
+
+사용자 실행 명령(WSL2, 기존 샌드박스·호스트 마스터 키 필요):
+```bash
+NEMOCLAW_TRANSPORT=ssh_stream NEMOCLAW_EXEC_VERIFIED=1 \
+  ORCHESTRA_CAPABILITY_KEY_FILE=<master-key-file> python scripts/nemoclaw_workspace_check.py
+```
+
+오프라인 검증은 로컬 probe 프로세스와 실제 워커 프로세스 사이의 서명 왕복, 거부가 풀린 응답·
+표식 유출·응답 누락·정리 실패 주입을 포함한다(`tests/test_workspace_check.py`).
+**실설치에서는 아직 실행하지 않았다.** 이 점검은 읽기 툴의 거부 규칙 확인이며 Landlock·네트워크
+격리의 증거는 아니다. 정책 변경·샌드박스 생성/삭제·이미지 변경은 하지 않는다.
+
+### 3.7 시간 제한 모듈 점검 도구 — **실설치 미확인**
+
+`python scripts/nemoclaw_deadline_check.py`는 SSH 표준입력으로 probe를 보내 이미지에 설치된
+`orchestra.sandbox.nemoclaw.deadline.tool_deadline`을 불러온다. 정상 종료, 1초 제한의
+`ToolDeadlineExceeded`(약 1–2초), `BaseException`까지 삼키는 반복의 강제 종료(1초 + 유예 0.5초)를
+각각 별도 자식 프로세스에서 실행한다. 자식이 기한을 넘기면 점검 프로세스가 종료하고 실패로 센다.
+
+**시간 제한 모듈을 샌드박스에서 확인하는 것이며 워커 요청 전 구간 확인은 아니다.**
+툴이 생성한 하위 프로세스의 종료도 증명하지 않는다. 출력은 `DEADLINE=PASS|FAIL|INCOMPLETE`,
+종료 코드는 0/1/2다. 모듈이 없는 오래된 이미지, 연결 실패, 형식이 잘못된 응답은 `INCOMPLETE`다.
+샌드박스의 임의 출력은 표시하지 않는다. 워커 허용 툴·이미지·정책 설정은 바꾸지 않는다.
+
+로컬 Python의 실제 시간 제한 모듈과 자식 프로세스로 오프라인 왕복·실패 주입을 검증한다
+(`tests/test_deadline_check.py`). **실설치에서는 아직 실행하지 않았다.**
+
 ### 점검 절차
 ```bash
 bash -l scripts/nemoclaw_lock_doctor.sh       # 잠금 상태 먼저

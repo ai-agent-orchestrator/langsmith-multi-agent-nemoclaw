@@ -94,6 +94,7 @@ cd ~/orchestra-codex && . .venv/bin/activate && export PYTHONDONTWRITEBYTECODE=1
 | grep 결과와 모든 응답 | 가짜 표식이 나오지 않음 |
 
 - **출력:** `CHECK <이름> PASS|FAIL|UNKNOWN`, 마지막 줄 `WORKSPACE=PASS|FAIL|INCOMPLETE`, 종료 코드 0/1/2
+  전제 조건 미충족 시 고정 코드 `REASON=transport_not_ssh_stream|exec_not_verified|capability_key_missing|runner_not_ready|prerequisite_check_failed` 중 하나를 먼저 출력한다(외부 예외 원문은 출력하지 않음).
 - **완료 조건:** 로컬 워커 프로세스로 오프라인 왕복 테스트. 거부가 풀린 상황을 주입하면 `FAIL` 이 나오는 테스트. 정리 실패는 `PASS` 가 아니다. `NEMOCLAW_REALITY.md` 에 §3.6 "실설치 미확인" 추가
 - **하지 않는 것:** 호스트 파일을 샌드박스에 올리는 일반 기능(결정 전, §4 C2)
 
@@ -109,6 +110,7 @@ cd ~/orchestra-codex && . .venv/bin/activate && export PYTHONDONTWRITEBYTECODE=1
 | `BaseException` 까지 삼키는 반복 | 제한 + 강제 종료 유예 뒤 자식 프로세스 종료 |
 
 - **출력:** `DEADLINE=PASS|FAIL|INCOMPLETE`. 모듈을 불러오지 못하면 `INCOMPLETE`(이미지가 오래됨)
+  시간 판정은 자식의 모듈 import 및 준비 완료 직후 monotonic 시각부터 계산한다. 프로세스 시작 시간은 제외하되 전체 프로세스 timeout은 유지한다.
 - **완료 조건:** 오프라인 테스트(실패 주입 포함). 워커 허용 툴 표와 이미지 설정은 바꾸지 않는다. 문서에 "시간 제한 모듈을 샌드박스에서 확인하는 것이며 워커 요청 전 구간 확인은 아니다" 명시
 
 ### T3. `orchestra/security/ingestion.py` 제거
@@ -122,6 +124,7 @@ cd ~/orchestra-codex && . .venv/bin/activate && export PYTHONDONTWRITEBYTECODE=1
 - **내용:** 병렬 리뷰 결과(`orchestra/modules/review_adapter.py` `review_document`)의 `kept / (kept + dropped)` 를 LangSmith feedback 으로 남긴다
 - **방식:** 코어에는 개수만 담은 이벤트를 남기고, 전송은 `orchestra/observability/` 에서 `safe_call()` 로 한다. `tracing.py` 의 `security:decision` 처리와 `tests/test_decision_tracing.py` 를 따른다
 - **완료 조건:** 오프라인 수신 서버 테스트. 이슈가 0건이면 보내지 않음. closed 모드와 관측 꺼짐에서는 0바이트. 파일명·요약 등 리뷰 내용은 보내지 않음. 전송 실패가 응답에 영향 없음
+  전송은 단일 데몬 스레드에서 수행하며 대기 큐는 64개, 처리 중 1개로 제한한다. 가득 차면 새 항목을 버리고 종료 시 배출을 기다리지 않는다. span 및 feedback 생성은 모두 요청 스레드 밖에서 수행한다. feedback은 1회만 시도한다. 기본 SDK 클라이언트로 루프백 404·500·무응답·연결 거부에서도 병렬 리뷰 결과가 동일하고 5초 내 반환되는지 검사한다.
 
 ### T5. `concert_payment` 조직
 

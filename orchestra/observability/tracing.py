@@ -13,6 +13,7 @@ from ..security.decision import Decision, DecisionAction, ReasonCode
 from .masking import mask_any
 from .client import SafeClient, make_client, security_mode
 from .safe import safe_call
+from .background import review_sender
 
 _CLIENT: ContextVar[Any] = ContextVar("orchestra_trace_client", default=None)
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -130,6 +131,9 @@ class Observation:
 
     def report_decision(self, kind: str, data: dict) -> None:
         """Record a refusal as a run whose metadata is its reason code; no reason text or arguments."""
+        if kind == "review_counts":
+            self.report_review_counts(data)
+            return
         code = data.get("reason_code")
         if not code or not self.enabled or self.mode == "closed":
             return
@@ -142,6 +146,26 @@ class Observation:
         with context, span("security:decision", metadata=metadata, client=self.client) as tree:
             if tree is not None:
                 safe_call(tree.end, outputs=metadata)
+
+    def report_review_counts(self, data: dict) -> None:
+        """Send only the reducer's kept/dropped counts as feedback on its own observation span."""
+        if not self.enabled or self.mode == "closed":
+            return
+        kept, dropped = data.get("kept"), data.get("dropped")
+        if (type(kept) is not int or type(dropped) is not int or kept < 0 or dropped < 0
+                or kept + dropped == 0):
+            return
+        # Capture only validated counts and the transport, never the review or request context.
+        client, mode = self.client, self.mode
+
+        def deliver() -> None:
+            metadata = {"kept": kept, "dropped": dropped}
+            with tracing_scope(mode, client), span("review:counts", metadata=metadata, client=client) as tree:
+                if tree is not None:
+                    safe_call(client.create_feedback, str(tree.id), "review_kept_ratio",
+                              score=kept / (kept + dropped), stop_after_attempt=1)
+
+        safe_call(review_sender.submit, deliver)
 
     def scope(self) -> Any:
         """Return an isolated per-invocation tracing context."""
