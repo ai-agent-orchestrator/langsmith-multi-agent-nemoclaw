@@ -1,6 +1,6 @@
 # 다음 세션 인수인계 (2026-11-27)
 
-> Codex 가 맡을 남은 작업은 [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md)(2026-11-29)에 있다.
+> Codex 가 맡을 남은 작업은 [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md)(2차, 2026-11-30)에 있다.
 > 새 세션은 이 문서부터 읽는다. 그다음 `AGENTS.md`(절대 규칙 10개), `docs/NEMOCLAW_REALITY.md`, `docs/NEMOCLAW_KNOWN_ISSUES.ko.md` 순서.
 > 원칙: **한 번에 한 단계.** 각 단계는 완료 조건을 통과한 뒤 커밋·푸시하고 다음으로 넘어간다.
 
