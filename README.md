@@ -4,7 +4,7 @@
 
 **Director → team lead → worker agents · approval-gated mock payments · NemoClaw sandboxes**
 
-[NemoClaw common problems](docs/NEMOCLAW_KNOWN_ISSUES.md) · [Design](docs/DESIGN.md) · [Implementation notes](docs/IMPLEMENTATION.md)
+[Security controls](docs/SECURITY_CONTROLS.md) · [NemoClaw common problems](docs/NEMOCLAW_KNOWN_ISSUES.md) · [Design](docs/DESIGN.md) · [Implementation notes](docs/IMPLEMENTATION.md)
 
 ## NemoClaw sandbox — 12 / 12 isolation checks
 
