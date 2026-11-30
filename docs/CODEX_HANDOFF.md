@@ -230,6 +230,9 @@ Claude 가 설계를 먼저 쓴다.
 | 콘서트 결제 확정 | `book_tickets` | payment 의 `confirm_booking` (T5) | 코어·도메인 변경 없이 같은 결제 필터 재사용 |
 | `review_kept_ratio` | 리뷰 run 의 feedback | 백그라운드 `review:counts` span 의 feedback, T6 이후 요청 트레이스의 자식 | 관측 장애가 요청을 지연시키지 않게(T4 검수) |
 | 팀 반복 상한 | `max_iterations`·`max_cost` | `max_iterations` 만 (T8) | 단계별 비용을 잴 수단이 없음. 비용은 `budget` 필터가 담당 |
+| 판정 메시지 선택 | name이 judge인 마지막 메시지 | tool_calls 없는 judge의 마지막 AIMessage | SDK가 동일 이름으로 transfer-back 메시지를 덧붙임. last_message에서 실제 판정은 유지됨 |
+| 반복 팀 비동기 | 동기 run_loop | 같은 loop_node를 스레드에서 실행하고 inner.ainvoke는 원래 이벤트 루프로 전달 | 벤더 원본을 바꾸지 않고 동기·비동기 종료 판정을 공유. 취소 시 진행 중 future 취소 |
+| 반복 팀 판정 전달 | 최종 메시지 | 최종 메시지의 판정 reasons는 제거하고 judge JSON 자체는 verdict 코드로 축약 | 상위에 판정 속 지시문이 전파되지 않게 |
 | 반복 팀 툴 | 제한 없음 | READ 만 (T8) | 재실행 시 승인 interrupt·부작용 중복 방지 |
 
 그 밖의 이탈(승인 값, 감사 로그, 결정 계층)은 `HANDOFF_NEXT.md` 1·4단계에 있다.

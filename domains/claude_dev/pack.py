@@ -1,8 +1,8 @@
-"""claude_dev DomainPack (DESIGN §7.4 의 일부): pr-review-toolkit 리뷰어 6명과 code-explorer.
+"""claude_dev DomainPack (DESIGN §7.4 의 일부): pr-review-toolkit 리뷰어 6명과 code-explorer, feature architect/reviewer.
 
 프롬프트는 벤더링한 마크다운을 데이터로 읽어 쓴다. 리뷰어에게는 툴이 없으며 요청에 담긴 내용만 검토한다.
 code-explorer 는 워크스페이스 읽기 툴(§7.3)을 `orchestra-code` 샌드박스에서 쓴다. 아직 어느 팀에도 넣지 않았다.
-feature/platform 팀과 CLI 실행 방식은 아직 구현하지 않았다.
+feature 팀은 툴 없는 architect/reviewer로 설계·검토를 반복한다. platform 팀과 CLI 실행 방식은 미구현이다.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ EXPLORER_RULE = """
 
 
 class ClaudeDevPack:
-    """리뷰어·탐색 에이전트 선언."""
+    """리뷰어·탐색·feature 설계 및 검토 에이전트 선언."""
 
     name = "claude_dev"
 
@@ -81,7 +81,7 @@ class ClaudeDevPack:
         return workspace_tools(SANDBOX)
 
     def agents(self) -> dict[str, AgentSpec]:
-        """리뷰어 6명과 code-explorer."""
+        """리뷰어 6명과 code-explorer, feature architect/reviewer."""
         return dict(self._agents)
 
     def teams(self) -> dict[str, TeamSpec]:

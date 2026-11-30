@@ -56,7 +56,7 @@ Real install · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · 
 
 | Area | Status |
 |---|---|
-| Hierarchy, 5-stage filters, approval, mock payment, 11 scenarios | ✅ offline |
+| Hierarchy, 5-stage filters, approval, mock payment, 12 scenarios | ✅ offline |
 | LangSmith, 24 features | ✅ offline · ⬜ real server |
 | NemoClaw egress policy generation | ✅ offline |
 | NemoClaw worker: read-only tools, timeout reply, isolation | ✅ real install |
@@ -169,11 +169,11 @@ domains/                      swappable domain packs
   travel/                     17 tools; bookings stop at a temporary hold
   payment/                    intent -> user approval -> capture -> confirm; state machine, idempotency, limits, hold expiry
 orgs/travel_payment.yaml      org chart (1 director + 4 leads + 10 workers)
-scenarios/*.yaml              11 scenarios shared by simulation and tests
+scenarios/*.yaml              12 scenarios shared by simulation and tests
 nemoclaw/presets/*.yaml       egress policies generated from ToolSpecs (CI drift check)
 ```
 
-The 11 scenarios include `concert_payment_approved` and `concert_payment_rejected`: seat holds use the same payment filters as travel, with one capture after approval and none after rejection. They use payment's `confirm_booking`; no `book_tickets` tool is added.
+The 12 scenarios include `concert_payment_approved` and `concert_payment_rejected`: seat holds use the same payment filters as travel, with one capture after approval and none after rejection. They use payment's `confirm_booking`; no `book_tickets` tool is added.
 
 **Hierarchy bug fixed:** `langgraph_supervisor` adds a static `member->supervisor` edge per member, which woke the team lead mid-handoff; fixed with `_detach_to_supervisor`.
 
@@ -235,6 +235,7 @@ Full flow: `travel_director -> planning_lead -> (weather_agent -> restaurant_age
 | `payment_over_limit` | 2,400,000 KRW suite -> blocked by `amount_limit`, no approval request, alternatives offered |
 | `pii_bulk_blocked` | Blocked at the gate, zero LLM calls |
 | `sandbox_egress_denied` | Payment host missing from policy -> sandbox denies egress -> no payment, operator-approval notice |
+| `ralph_loop_cap` | READ-only feature design/review team stops after three rejected verdicts |
 | `handoff_oversized` | Oversized delegation contract is blocked before handoff |
 
 </details>

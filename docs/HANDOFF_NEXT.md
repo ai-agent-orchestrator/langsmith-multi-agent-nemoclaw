@@ -24,7 +24,7 @@
 > - 승인은 `True` / `{"approved": True}` 만 인정한다. 서명 도입 전에 기록된 승인은 다시 받아야 한다.
 > - 감사 로그는 식별자 형태의 정해진 필드만 원문으로 남기고 나머지는 digest 로 남긴다. 감사 DB 경로용 환경변수는 없다(`services["audit_log"]` 로 주입).
 > - 팀 회로 차단기는 자동 분할 전 선언 팀 기준으로 묶는다. 오프라인 평가는 SDK 를 호출하지 않는다.
-> - `claude_dev` 는 리뷰 팀만 있다(§7.4 의 glob 확장, feature/platform 팀, cli 실행 방식 미구현). 리뷰 결과 feedback `review_kept_ratio` 는 없다.
+> - `claude_dev` 는 리뷰 팀만 있다(§7.4 의 glob 확장, feature/platform 팀, cli 실행 방식 미구현). 리뷰 결과 feedback `review_kept_ratio` 는 없다. **갱신(T4·T6·T8): feedback은 요청 트레이스에 연결했고 READ 전용 feature 반복 팀을 추가했다. platform 팀·7단계 워크플로·CLI 방식은 미구현이다.**
 > - `concert_payment` 조직과 도메인 교체 테스트(§12.3 보너스의 결제 부분)는 만들지 않았다.
 
 실패 테스트가 곧 명세다. **테스트를 고치지 말고 코드를 채운다.** 기존 통과 테스트는 수정 금지(AGENTS.md 규칙 1).
@@ -119,6 +119,52 @@ python scripts/sync_third_party.py --check
 
 ---
 
+## T 작업 기록
+
+### T4 — 리뷰 유지 비율 feedback (2026-11-29, 오프라인)
+
+병렬 팀이 `review_document`의 최종 개수만 `review_counts` 이벤트(`kept`, `dropped`)로 남긴다.
+관측 리스너는 `review:counts` run에 `review_kept_ratio = kept / (kept + dropped)` feedback을
+`safe_call()`로 보낸다. 원본 리뷰의 파일명·요약은 이 이벤트와 feedback에 포함하지 않는다.
+빈 결과는 전송하지 않으며 closed·관측 꺼짐은 0바이트, 전송 실패는 리뷰 응답에 영향이 없다.
+루프백 수신 서버와 실제 병렬 리뷰로 검증하며 실제 LangSmith 서버는 미확인이다.
+
+### T5 — 콘서트 결제 도메인 교체 (2026-11-29, 오프라인)
+
+`orgs/concert_payment.yaml`과 승인·거절 시나리오를 추가해 공용 hold 저장소와 기존 payment 팩을 조합했다.
+T5 완료 당시 시나리오는 11개였다(approved/rejected 2개 포함). 승인 시 capture 정확히 1회·예약 확정,
+거절 시 capture 0회·확정 없음이며 여행과 같은 결제 필터를 사용한다. 두 백엔드와 preset drift를 검사한다.
+T5에서 `orchestra/` 변경은 없다. 설계 §11.5·§12.3의 `book_tickets` 대신 기존 payment의
+`confirm_booking`을 쓴다. 실제 결제·실설치는 미확인이다.
+
+### T6 — 요청 트레이스에 리뷰 feedback 연결 (2026-11-30, 오프라인)
+
+요청 스레드에서는 현재 run의 `dotted_order` 문자열만 검증·캡처한다(최대 2048자).
+백그라운드에서 `langsmith-trace` 헤더만으로 부모를 복원하며 baggage·요청 metadata·tags는 복사하지 않는다.
+복원된 부모에도 명시한 SafeClient를 지정해 SDK 기본 전송 경로를 상속하지 않게 한다.
+잘못된 값은 독립 span으로 강등한다. 루프백 요청 트레이스 연결과 기존 장애·5초 시험을 확인했다.
+실제 LangSmith 서버는 미확인이다.
+
+### T7 — 백그라운드 전송기 fork 안전 (2026-11-30, 오프라인)
+
+`register_at_fork`를 한 번 등록하고 약한 참조로 인스턴스를 관리한다. 자식은 큐·락·worker를
+새로 만들고 부모 대기 항목을 버린다. API가 없는 플랫폼은 등록하지 않는다.
+부모가 스레드를 시작한 뒤 fork한 자식의 submit 실행과 부모 큐 보존, 미사용 인스턴스 회수를 확인했다.
+기존 대기 64개·처리 1개·초과 버림·데몬 종료 동작은 유지한다.
+
+### T8 — feature 팀 출구 반복 (2026-11-30, 오프라인)
+
+`feature_lead`에 툴 없는 `feature_architect`·`feature_reviewer`를 연결했다. 기존 에이전트 grant와
+`code_explorer` 선언·배치는 유지한다. 직접 멤버 judge, 비루트·비병렬, 하위 에이전트 READ 전용을
+그래프 생성 전에 검증한다. JSON 판정이 잘못되면 `verdict_invalid`로 재작업하며 통과로 세지 않는다.
+`loop_node`를 재사용하고 입력은 원래 메시지와 직전 판정의 재작업 지시 한 개로 한정한다.
+반복별 `loop_iter:N` run, 코드·개수 이벤트와 최종 report를 남기고 상한이면 고정 중단 문구를 붙인다.
+부모에게 judge reasons 원문은 넘기지 않는다. 동기·비동기 및 두 백엔드에서 검증한다.
+`last_message`에서도 judge 마지막 출력이 남아 full_history 전환은 필요하지 않았다.
+`ralph_loop_cap`을 포함해 시나리오는 12개다. 2회째 승인과 잘못된 판정·3회 거절 상한,
+루프백 반복 run과 closed·관측 꺼짐 0바이트를 확인했다. 실모델·실제 LangSmith 서버는 미확인이다.
+7단계 워크플로·platform 팀·탐색 에이전트 배치는 이번 범위에 포함하지 않는다.
+
 ## 작업 환경 주의 (반드시 읽기)
 
 - **실행 위치:** 사용자 PC 는 Windows. NemoClaw 는 **WSL2 안**에 있다. 사용자에게 명령을 줄 때는 PowerShell 에서 `bash -lc "…"`로 실행하게 하거나 WSL 셸 안에서 실행하게 한다.
@@ -129,19 +175,3 @@ python scripts/sync_third_party.py --check
 - **바꾸면 안 되는 것:** `policy set` 금지(전체 교체). 정책 변경·이미지 재생성·프리셋 제거는 사용자 승인 후. 비밀값·`.env` 커밋 금지. 사용자 PC 경로나 사용자명 같은 개인 정보는 공개 저장소 문서에 쓰지 않는다.
 - **점검 도구:** `scripts/nemoclaw_probe.sh`(읽기 전용 실측), `nemoclaw_hang_diag.sh`(멈춤 지점), `nemoclaw_lock_doctor.sh`(잠금). 결과는 사용자 Windows 폴더 `nemoclaw-probe\`에 저장된다.
 - **PR 규칙:** `AGENTS.md`의 PR 본문 템플릿(무엇을 / 설계서 대응 절 / 검증 기록 / 설계 이탈 / 실행 결과).
-
-## T4 — 리뷰 유지 비율 feedback (2026-11-29, 오프라인)
-
-병렬 팀이 `review_document`의 최종 개수만 `review_counts` 이벤트(`kept`, `dropped`)로 남긴다.
-관측 리스너는 `review:counts` run에 `review_kept_ratio = kept / (kept + dropped)` feedback을
-`safe_call()`로 보낸다. 원본 리뷰의 파일명·요약은 이 이벤트와 feedback에 포함하지 않는다.
-빈 결과는 전송하지 않으며 closed·관측 꺼짐은 0바이트, 전송 실패는 리뷰 응답에 영향이 없다.
-루프백 수신 서버와 실제 병렬 리뷰로 검증하며 실제 LangSmith 서버는 미확인이다.
-
-## T5 — 콘서트 결제 도메인 교체 (2026-11-29, 오프라인)
-
-`orgs/concert_payment.yaml`과 승인·거절 시나리오를 추가해 공용 hold 저장소와 기존 payment 팩을 조합했다.
-현재 시나리오는 11개다(approved/rejected 2개 포함). 승인 시 capture 정확히 1회·예약 확정,
-거절 시 capture 0회·확정 없음이며 여행과 같은 결제 필터를 사용한다. 두 백엔드와 preset drift를 검사한다.
-T5에서 `orchestra/` 변경은 없다. 설계 §11.5·§12.3의 `book_tickets` 대신 기존 payment의
-`confirm_booking`을 쓴다. 실제 결제·실설치는 미확인이다.

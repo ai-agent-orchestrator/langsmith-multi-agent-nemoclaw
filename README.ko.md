@@ -48,7 +48,7 @@
 
 | 영역 | 상태 |
 |---|---|
-| 계층 구조, 5단계 필터, 승인, mock 결제, 시나리오 11개 | ✅ 오프라인 |
+| 계층 구조, 5단계 필터, 승인, mock 결제, 시나리오 12개 | ✅ 오프라인 |
 | LangSmith 24개 기능 | ✅ 오프라인 · ⬜ 실제 서버 |
 | NemoClaw egress 정책 생성 | ✅ 오프라인 |
 | NemoClaw 워커: 읽기 전용 툴, 시간 초과 응답, 격리 | ✅ 실설치 |
@@ -76,11 +76,11 @@ domains/                      교체 가능한 도메인 팩
   travel/                     툴 17개, 예약은 hold(임시 점유)까지만
   payment/                    intent → 사용자 승인 → capture → 예약 확정, 상태기계·멱등성·한도·hold 만료
 orgs/travel_payment.yaml      조직도 (총괄 1 + 팀장 4 + 실무자 10)
-scenarios/*.yaml              시뮬레이션·검증 공용 시나리오 11개
+scenarios/*.yaml              시뮬레이션·검증 공용 시나리오 12개
 nemoclaw/presets/*.yaml       ToolSpec 에서 생성된 egress 정책 (CI drift 검사)
 ```
 
-시나리오 11개에는 `concert_payment_approved`와 `concert_payment_rejected`가 포함된다. 여행과 같은 결제 필터로 좌석 hold 후 승인 시 capture 1회, 거절 시 0회를 확인한다. payment의 `confirm_booking`을 사용하며 `book_tickets` 툴은 추가하지 않는다.
+시나리오 12개에는 `concert_payment_approved`와 `concert_payment_rejected`가 포함된다. 여행과 같은 결제 필터로 좌석 hold 후 승인 시 capture 1회, 거절 시 0회를 확인한다. payment의 `confirm_booking`을 사용하며 `book_tickets` 툴은 추가하지 않는다.
 
 **계층형 버그 수정**: `langgraph_supervisor` 가 멤버마다 거는 `member→supervisor` 고정 엣지 때문에, handoff 중 팀장이 끼어드는 문제를 발견·수정(`_detach_to_supervisor`).
 
@@ -142,6 +142,7 @@ PASS
 | `payment_over_limit` | 스위트 2,400,000원 → `amount_limit` 차단, 승인 요청조차 없음 → 대안 제시 |
 | `pii_bulk_blocked` | 게이트에서 차단, LLM 호출 0회 |
 | `sandbox_egress_denied` | 결제 호스트가 정책에서 빠짐 → 샌드박스가 egress 거부 → 결제 미실행, 운영자 승인 안내 |
+| `ralph_loop_cap` | READ 전용 feature 설계·검토 팀이 거절 판정 3회 후 중단 |
 | `handoff_oversized` | 크기 상한을 초과한 위임 계약을 handoff 전에 차단 |
 
 </details>
