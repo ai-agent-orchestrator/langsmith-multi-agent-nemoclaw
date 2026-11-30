@@ -5,6 +5,39 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Settings listed in design §13 (the design document is kept outside this repository).
+DESIGN_SETTINGS = {
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_BIN",
+    "CLAUDE_PLUGINS_DIR",
+    "NEMOCLAW_BIN",
+    "NEMOCLAW_DISABLE_TELEMETRY",
+    "NEMOCLAW_INFERENCE_BASE_URL",
+    "NEMOCLAW_SANDBOX_CODE",
+    "NEMOCLAW_SANDBOX_PAYMENTS",
+    "NEMOCLAW_TRANSPORT",
+    "OPENSHELL_BIN",
+    "ORCHESTRA_AGENT_BACKEND",
+    "ORCHESTRA_DOMAINS",
+    "ORCHESTRA_FILTERS_OVERRIDE",
+    "ORCHESTRA_LOCAL_BASE_URL",
+    "ORCHESTRA_MODEL_HAIKU",
+    "ORCHESTRA_MODEL_LOCAL",
+    "ORCHESTRA_MODEL_OPUS",
+    "ORCHESTRA_MODEL_PROVIDER",
+    "ORCHESTRA_MODEL_SONNET",
+    "ORCHESTRA_ORG",
+    "ORCHESTRA_PRICE_TABLE",
+    "ORCHESTRA_PRIVACY_ROUTE",
+    "ORCHESTRA_SANDBOX",
+    "ORCHESTRA_SECURITY_MODE",
+    "ORCHESTRA_SKILL_MAX_CHARS",
+    "ORCHESTRA_WORKSPACE",
+    "PAYMENT_APPROVAL_KRW",
+    "PAYMENT_MAX_KRW",
+    "PAYMENT_PROVIDER",
+    "PAYMENT_PROVIDER_HOST",
+}
 
 
 def test_distribution_includes_public_packages_and_extras():
@@ -15,12 +48,9 @@ def test_distribution_includes_public_packages_and_extras():
 
 
 def test_env_example_covers_design_settings():
-    design = (ROOT / "docs/DESIGN.md").read_text(encoding="utf-8")
-    section = design.split("## 13.", 1)[1].split("## 14.", 1)[0]
-    required = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", section, re.MULTILINE))
     example = (ROOT / ".env.example").read_text(encoding="utf-8")
     available = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", example, re.MULTILINE))
-    assert required <= available
+    assert DESIGN_SETTINGS <= available
 
 
 def test_external_integration_markers_are_excluded_by_default():
