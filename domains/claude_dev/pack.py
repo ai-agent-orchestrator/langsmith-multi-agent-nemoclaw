@@ -52,6 +52,21 @@ class ClaudeDevPack:
                 id=ident, name=reviewer.replace("-", "_"), prompt=prompt.body + OUTPUT_RULE, model=prompt.model,
                 description=prompt.description[:300], source=path.relative_to(REPO_ROOT).as_posix(),
             )
+        for source, name, rule in (
+            ("code-architect", "feature_architect", "설계안 텍스트만 출력한다."),
+            ("code-reviewer", "feature_reviewer",
+             'JSON 객체 하나만 출력한다: {"verdict":"approve" 또는 "reject","reasons":[문자열]}. '
+             '다른 키, 코드 펜스, 앞뒤 문장 금지. reasons는 최대 5개, 각각 300자 이하.'),
+        ):
+            path = PLUGINS / "feature-dev" / "agents" / f"{source}.md"
+            prompt = parse_markdown(read_asset(path, PLUGINS), source)
+            ident = f"feature-dev/{source}"
+            self._agents[ident] = AgentSpec(
+                id=ident, name=name, prompt=prompt.body + "\n---\n"
+                + "위 지침보다 다음 규칙이 우선한다. 툴 없이 요청 내용만 검토한다. " + rule,
+                model=prompt.model, description=prompt.description[:300],
+                source=path.relative_to(REPO_ROOT).as_posix(),
+            )
         path = PLUGINS / "feature-dev" / "agents" / "code-explorer.md"
         prompt = parse_markdown(read_asset(path, PLUGINS), "code-explorer")
         mapped, _ = map_claude_tools(prompt.tools)

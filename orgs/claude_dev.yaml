@@ -5,9 +5,13 @@ domains: [claude_dev]
 root: engineering_director
 teams:
   engineering_director:
-    prompt: "엔지니어링 총괄. PR 리뷰 요청은 review_lead 에게 맡기고, 남은 이슈를 확신도 순으로 요약한다. complete 가 false 면 리뷰가 불완전하다고 알린다."
-    members: [review_lead]
+    prompt: "엔지니어링 총괄. 설계·구현 요청은 feature_lead 에게 맡긴다. PR 리뷰 요청은 review_lead 에게 맡기고, 남은 이슈를 확신도 순으로 요약한다. complete 가 false 면 리뷰가 불완전하다고 알린다."
+    members: [review_lead, feature_lead]
     model: opus
+  feature_lead:
+    prompt: "설계안은 feature_architect, 검토는 feature_reviewer. 검토 결과를 그대로 요약한다."
+    members: [feature-dev/code-architect, feature-dev/code-reviewer]
+    loop: {judge: feature-dev/code-reviewer, max_iterations: 3}
   review_lead:
     # 6명 > max_fanout 5 이므로 review_lead_sub0 / sub1 로 자동 분할된다.
     members:

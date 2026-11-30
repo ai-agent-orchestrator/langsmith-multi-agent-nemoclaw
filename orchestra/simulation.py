@@ -140,6 +140,11 @@ def check_expect(res: SimResult) -> list[str]:
         got = [h for e in ev.of("sandbox") for h in (e.data.get("egress_denied") or [])]
         if bool(got) != exp["sandbox_denied"]:
             errs.append(f"sandbox_denied: want {exp['sandbox_denied']} got {got}")
+    if "loop" in exp:
+        expected = exp["loop"]
+        stops = [e.data for e in ev.of("loop_stop") if e.data.get("team") == expected["team"]]
+        if len(stops) != 1 or any(stops[0].get(key) != value for key, value in expected.items()):
+            errs.append(f"loop: want {expected} got {stops}")
     if res.leftovers:
         errs.append(f"unconsumed script turns: {res.leftovers}")
     return errs
