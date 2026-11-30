@@ -3,7 +3,7 @@
 > 기준일 2026-11-30 · 기준 코드 PR #28(`codex/t1-t5`, head `cfee14f`)을 merge 한 `main` · 작업 규칙 [`AGENTS.md`](../AGENTS.md) · 설계 [`DESIGN.md`](DESIGN.md) · 진행 기록 [`HANDOFF_NEXT.md`](HANDOFF_NEXT.md) · 실측 [`NEMOCLAW_REALITY.md`](NEMOCLAW_REALITY.md)
 > 분담: **Claude 설계·검수, Codex 코드.** 1차 판의 T1–T5 는 PR #28 로 끝났다(원문은 git 이력).
 
-**Codex 가 할 일은 §2 의 T6–T9 다. 중간에 묻거나 멈추지 말고 이어서 끝낸 뒤 한 번만 보고한다.** 진행·중단 기준은 §1. §3–§5 는 하지 않는다.
+**Codex 가 할 일은 §2 의 T6–T9(묶음 A)다. 끝나면 보고하지 말고 바로 [`CODEX_ROADMAP.md`](CODEX_ROADMAP.md) 의 묶음 B–F 로 이어 가고, F 까지 끝낸 뒤 한 번만 보고한다.** 진행·중단 기준은 §1. 이 문서 §3–§5 는 로드맵이 대체한다(로드맵의 설계·기본 결정을 따른다).
 
 ## 0. 시작
 
