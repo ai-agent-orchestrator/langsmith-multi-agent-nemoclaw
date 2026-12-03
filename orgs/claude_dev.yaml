@@ -24,6 +24,15 @@ teams:
     parallel: true
     reducer: review_aggregate
 filters:
+  - {name: guardrail, stages: [pre_request, pre_tool, post_tool], order: 30}
+  - {name: code_guardrail, stages: [pre_tool], order: 25}
+  - name: hookify
+    stages: [pre_tool]
+    order: 20
+    params:
+      rules:
+        - third_party/claude_plugins/plugins/hookify/examples/dangerous-rm.local.md
+        - third_party/claude_plugins/plugins/hookify/examples/sensitive-files-warning.local.md
   - {name: request_gate, stages: [pre_request], order: 10}
   - {name: side_effect_policy, stages: [pre_tool], order: 50}
   - {name: pii_mask, stages: [post_tool, pre_response], order: 90}
