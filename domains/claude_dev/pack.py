@@ -13,6 +13,7 @@ from langchain_core.tools import BaseTool
 from orchestra import registry
 from orchestra.catalog.assets import read_asset
 from orchestra.catalog.frontmatter import parse_markdown
+from orchestra.catalog.web_tools import web_tools
 from orchestra.catalog.tool_mapping import execution_tools, map_claude_tools, workspace_tools
 from orchestra.filters.base import Filter
 from orchestra.modules.review_adapter import MAX_ISSUES
@@ -80,7 +81,7 @@ class ClaudeDevPack:
 
     def tools(self) -> dict[str, tuple[BaseTool, ToolSpec]]:
         """워크스페이스 읽기 툴."""
-        return {**workspace_tools(SANDBOX), **execution_tools(SANDBOX)}
+        return {**workspace_tools(SANDBOX), **execution_tools(SANDBOX), **web_tools()}
 
     def agents(self) -> dict[str, AgentSpec]:
         """리뷰어 6명과 code-explorer, feature architect/reviewer."""

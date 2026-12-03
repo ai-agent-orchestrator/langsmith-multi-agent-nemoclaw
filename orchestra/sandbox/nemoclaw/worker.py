@@ -15,6 +15,7 @@ from typing import Any, BinaryIO, cast, Iterator
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...security.fetch_error import WebFetchError
 from ...filters.base import Action, FilterContext, Stage
 from ...filters.chain import FilterChain
 from ...specs import SideEffect, ToolSpec
@@ -200,6 +201,8 @@ class Worker:
         except Exception as error:
             if isinstance(error, ValueError) and str(error) == "approval_proof_mismatch":
                 result = ExecResult(ok=False, error="approval_proof_mismatch")
+            elif isinstance(error, WebFetchError):
+                result = ExecResult(ok=False, error=error.code)
             elif proxy_refused(error):
                 # The exception does not name the host reliably, so report what the tool declared.
                 result = ExecResult(ok=False, error="egress_denied",

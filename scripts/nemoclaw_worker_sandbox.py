@@ -64,6 +64,20 @@ def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, san
     if sandbox != SANDBOX:
         organization = "concert_payment" if sandbox == "orchestra-payments" else "web_worker"
         dockerfile = dockerfile.replace("/opt/orchestra/orgs/claude_dev.yaml", f"/opt/orchestra/orgs/{organization}.yaml")
+    if sandbox == "orchestra-web":
+        from orchestra.catalog.web_tools import allowed_hosts
+
+        hosts = allowed_hosts()
+        if not hosts:
+            raise ValueError("web_hosts_required")
+        configured = ",".join(sorted(hosts))
+        lines = dockerfile.splitlines(keepends=True)
+        expanded = []
+        for line in lines:
+            expanded.append(line)
+            if "NEMOCLAW_DISABLE_TELEMETRY=1" in line:
+                expanded.append(line.replace("NEMOCLAW_DISABLE_TELEMETRY=1", "ORCHESTRA_WEB_ALLOW_HOSTS=" + configured))
+        dockerfile = "".join(expanded)
     if dockerfile.count("\nARG PYTHON_BASE\nFROM ") != 1:
         raise ValueError("unexpected Dockerfile layout")
     (destination / "Dockerfile").write_text(

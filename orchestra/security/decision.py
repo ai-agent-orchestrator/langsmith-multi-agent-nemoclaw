@@ -139,6 +139,12 @@ def code_for_block(blocked_by: object, reason: object = "") -> ReasonCode:
 _SANDBOX_CODES: dict[str, ReasonCode] = {
     "sandbox_isolated": ReasonCode.EGRESS_DENIED_ISOLATED,
     "egress_denied": ReasonCode.EGRESS_DENIED,
+    "url_not_allowed": ReasonCode.SANDBOX_CAPABILITY_DENIED,
+    "fetch_timeout": ReasonCode.SANDBOX_UNAVAILABLE,
+    "fetch_failed": ReasonCode.SANDBOX_UNAVAILABLE,
+    "fetch_too_large": ReasonCode.BLOCKED_BY_SANDBOX_FILTER,
+    "fetch_type": ReasonCode.BLOCKED_BY_SANDBOX_FILTER,
+    "web_configuration_invalid": ReasonCode.SANDBOX_UNAVAILABLE,
     "sandbox_unavailable": ReasonCode.SANDBOX_UNAVAILABLE,
     "sandbox_not_declared": ReasonCode.SANDBOX_UNAVAILABLE,
     "policy_unavailable": ReasonCode.SANDBOX_POLICY_UNVERIFIED,

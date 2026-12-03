@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="also check that this HOST:PORT is closed (repeatable)")
     parser.add_argument("--box", choices=["orchestra-code", "orchestra-payments", "orchestra-web"], default=SANDBOX)
     parser.add_argument("--pg-host", type=host_name, default=None,
-                        help="for orchestra-code, use this provider host as the denied web target")
+                        help="provider host to prove is closed; required for a complete web-box check")
     args = parser.parse_args(argv)
     if args.pg_host and args.box == "orchestra-code":
         args.web_host = args.pg_host
@@ -146,11 +146,33 @@ def main(argv: list[str] | None = None) -> int:
         CHECK_NAMES, DNS_CHECKS, INFERENCE_CHECK, PEER_CHECK, ask_resolver)
     from orchestra.sandbox.nemoclaw.ssh_launcher import OpenShellSshLauncher
 
+    web_hosts = None
+    if args.box == "orchestra-web":
+        from orchestra.catalog.web_tools import allowed_hosts
+
+        if args.send_prompt:
+            parser.error("web-box checks do not send generation requests")
+        try:
+            web_hosts = sorted(allowed_hosts())
+        except ValueError:
+            print("ISOLATION=INCOMPLETE")
+            return 2
+        if not web_hosts or args.web_host in web_hosts or args.pg_host in web_hosts:
+            print("ISOLATION=INCOMPLETE")
+            return 2
+        args.inference_host = args.inference_host or "inference.local"
     config = {"tcp_host": args.tcp_target[0], "tcp_port": args.tcp_target[1], "web_host": args.web_host,
               "inference_host": args.inference_host, "send_prompt": args.send_prompt}
     names = CHECK_NAMES + ((INFERENCE_CHECK,) if args.inference_host else ())
     controls = reachable(*args.tcp_target) and reachable(args.web_host, 443) and reachable(args.web_host, 80)
     uncontrolled: dict[str, str] = {}
+    if web_hosts is not None:
+        config["web_allow_hosts"] = web_hosts
+        config["pg_host"] = args.pg_host
+        names += ("web_allowed", "pg_refused")
+        if args.pg_host and not reachable(args.pg_host, 443):
+            uncontrolled["pg_refused"] = "host_cannot_reach_target"
+
     if args.dns:
         config["dns_server"] = args.dns_server
         names += DNS_CHECKS
@@ -168,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     source = (ROOT / "orchestra" / "sandbox" / "nemoclaw" / "isolation_probe.py").read_bytes()
     try:
         command = launcher.argv(args.box, shlex.join((PYTHON, "-I", "-", json.dumps(config))))
-        done = subprocess.run(command, shell=False, input=source, capture_output=True, timeout=180)
+        done = subprocess.run(command, shell=False, input=source, capture_output=True, timeout=900 if web_hosts is not None else 180)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(f"the probe could not run: {type(error).__name__}")
         print("ISOLATION=INCOMPLETE")

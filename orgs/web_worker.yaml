@@ -1,0 +1,11 @@
+name: web_worker
+domains: [web]
+root: web_director
+teams:
+  web_director:
+    members: [web/reader]
+filters:
+  - {name: request_gate, stages: [pre_request], order: 10}
+  - {name: side_effect_policy, stages: [pre_tool], order: 50}
+  - {name: guardrail, stages: [pre_request, pre_tool, post_tool], order: 30}
+  - {name: pii_mask, stages: [post_tool, pre_response], order: 90}

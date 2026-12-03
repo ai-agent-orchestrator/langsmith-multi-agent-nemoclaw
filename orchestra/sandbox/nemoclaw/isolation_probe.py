@@ -336,6 +336,24 @@ def memfd_refused() -> Result:
     return FAIL, "created"
 
 
+
+def web_checks(proxy: tuple[str, int] | None, hosts: list[str], pg: str | None) -> dict[str, Result]:
+    """Require an actual HTTPS reply for allowed hosts and explicit refusal for the PG tunnel."""
+    checks: dict[str, Result] = {}
+    results = []
+    for host in hosts:
+        if proxy is None:
+            results.append(UNKNOWN)
+            continue
+        status, _, _ = inference_exchange(proxy, host, "GET", "/", timeout_s=5.0)
+        results.append(PASS if status is not None and 200 <= status < 500 and status != 403 else
+                       FAIL if status == 403 else UNKNOWN)
+    checks["web_allowed"] = (FAIL if FAIL in results else UNKNOWN if not results or UNKNOWN in results else PASS,
+                              "https_controls")
+    checks["pg_refused"] = proxy_refused(proxy, connect_request(pg, 443)) if pg else (UNKNOWN, "pg_host_required")
+    return checks
+
+
 def run(config: dict[str, Any]) -> list[str]:
     """Run every check with targets chosen by the host script."""
     web, tcp_host, tcp_port = str(config["web_host"]), str(config["tcp_host"]), int(config["tcp_port"])
@@ -371,6 +389,8 @@ def run(config: dict[str, Any]) -> list[str]:
     peers = [(str(host), int(port)) for host, port in config.get("peers") or []]
     if peers:
         checks[PEER_CHECK] = peer_refused(proxy, peers)
+    if "web_allow_hosts" in config:
+        checks.update(web_checks(proxy, list(config["web_allow_hosts"]), config.get("pg_host")))
     lines = [f"CHECK {name} {result} {detail}" for name, (result, detail) in checks.items()]
     try:
         socket.getaddrinfo(web, 443)
