@@ -10,6 +10,7 @@ teams:
     - review_lead
     - feature_lead
     - feature_dev_lead
+    - platform_lead
     model: opus
   feature_lead:
     prompt: 설계안은 feature_architect, 검토는 feature_reviewer. 검토 결과를 그대로 요약한다.
@@ -36,6 +37,15 @@ teams:
     - feature-dev/code-architect@workflow
     - feature-dev/implementer@generated
     - feature-dev/code-reviewer@workflow
+  platform_lead:
+    members:
+    - plugin-dev/agent-creator
+    - plugin-dev/plugin-validator
+    - plugin-dev/skill-reviewer
+    - hookify/conversation-analyzer
+    - claude-md-management/docs_steward
+    prompt: Delegate plugin validation and skill reviews to platform members. Docs
+      changes are proposals only.
 filters:
 - name: guardrail
   stages:

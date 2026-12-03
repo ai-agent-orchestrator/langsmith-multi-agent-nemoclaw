@@ -1,0 +1,29 @@
+id: platform_validate
+title: 읽기 전용 스킬로 플러그인 검토
+org: orgs/claude_dev_full.yaml
+request: 플러그인 구조 점검 기준을 알려줘
+script:
+  engineering_director:
+  - tool_calls:
+    - name: transfer_to_platform_lead
+  - content: 점검 기준을 정리했습니다.
+  platform_lead:
+  - tool_calls:
+    - name: transfer_to_platform_plugin_validator
+  - content: 검토 완료.
+  platform_plugin_validator:
+  - tool_calls:
+    - name: load_skill
+      args:
+        name: plugin-dev/plugin-structure
+  - content: manifest와 디렉터리 구조를 확인하세요.
+expect:
+  agents_in_order:
+  - engineering_director
+  - platform_lead
+  - platform_plugin_validator
+  tools_in_order:
+  - load_skill
+  interrupts: 0
+  flags:
+    blocked: false

@@ -9,6 +9,7 @@ from typing import Any
 
 from ..filters.builtin.pii_mask import mask_any
 from .claude_plugins import PluginCatalog
+from .mappings import agent_mappings
 from .skills import SkillLoader
 
 
@@ -48,6 +49,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{name:<28} {len(plugin.agents):>6} {len(plugin.skills):>6} "
                   f"{len(plugin.commands):>8} {str(bool(plugin.hooks)):>5} {availability}")
         print(", ".join(f"{count} {kind}" for kind, count in catalog.summary().items()))
+        print("AGENT SOURCE -> RUNTIME MAPPING (full organization is opt-in)")
+        for mapping in agent_mappings(catalog):
+            print(f"{mapping['source']} -> {mapping['target'] or '-'} {mapping['state']}")
     elif args.action == "show":
         result = _show(catalog, args.id)
         if result is None:
