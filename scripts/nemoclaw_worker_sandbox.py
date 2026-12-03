@@ -8,7 +8,7 @@ it is missing. It never changes, rebuilds or deletes an existing sandbox.
     python scripts/nemoclaw_worker_sandbox.py --python-base ... --yes
     python scripts/nemoclaw_worker_sandbox.py --python-base ... --cpu 1 --memory 1Gi --yes
 
---cpu and --memory cap the new sandbox. Without them no limit is requested.
+--cpu and --memory override per-sandbox defaults. --no-limits explicitly disables those defaults.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ SANDBOX = "orchestra-code"
 DEFAULT_LIMITS = {"orchestra-code": ("2", "4Gi"), "orchestra-payments": ("0.5", "512Mi"),
                   "orchestra-web": ("0.5", "512Mi")}
 KEY_PATH = "/sandbox/state/capability.key"
+APPROVAL_KEY_PATH = "/sandbox/state/approval.key"
 CONTEXT_PATHS = ("nemoclaw/requirements-worker.lock", "orchestra", "domains", "orgs", "third_party")
 _BASE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:-]{0,200}@sha256:[0-9a-f]{64}")
 # The forms OpenShell 0.0.116 accepts, except a bare memory number: it means bytes, so a unit is required.
@@ -110,12 +111,15 @@ def load_or_create_master_key(path: Path) -> bytes:
     return key
 
 
-def install_key(launcher: object, key: bytes, *, wait_s: float = 180, pause_s: float = 5, sandbox: str = SANDBOX) -> bool:
+def install_key(launcher: object, key: bytes, *, wait_s: float = 180, pause_s: float = 5, sandbox: str = SANDBOX, remote_path: str = KEY_PATH) -> bool:
     """Write the key over ssh stdin (never argv), retrying while the new sandbox becomes ready."""
+    if remote_path not in {KEY_PATH, APPROVAL_KEY_PATH}:
+        raise ValueError("invalid_key_destination")
+    install_command = _INSTALL_KEY.replace(KEY_PATH, remote_path)
     deadline = time.monotonic() + wait_s
     while True:
         try:
-            argv = launcher.argv(sandbox, _INSTALL_KEY)  # type: ignore[attr-defined]
+            argv = launcher.argv(sandbox, install_command)  # type: ignore[attr-defined]
             if subprocess.run(argv, shell=False, input=key, capture_output=True, timeout=60).returncode == 0:
                 return True
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
@@ -169,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     from orchestra.sandbox.nemoclaw.cli import NemoClawCli
     from orchestra.sandbox.nemoclaw.ssh_launcher import OpenShellSshLauncher
     from orchestra.security.capability import derive_sandbox_key
+    from orchestra.security.approval_proof import derive_approval_key
 
     openshell, ssh = os.environ.get("OPENSHELL_BIN", "openshell"), os.environ.get("SSH_BIN", "ssh")
     launcher = OpenShellSshLauncher(NemoClawCli(openshell=openshell, dialect="modern"), ssh=ssh)
@@ -215,6 +220,10 @@ def main(argv: list[str] | None = None) -> int:
             if not install_key(launcher, derive_sandbox_key(master, args.box), sandbox=args.box):
                 print("FAIL could not install the key; the sandbox exists but the worker cannot start")
                 print(f"remove with: {openshell} sandbox delete {args.box}")
+                return 1
+            if args.box == "orchestra-payments" and not install_key(
+                    launcher, derive_approval_key(master, args.box), sandbox=args.box, remote_path=APPROVAL_KEY_PATH):
+                print("FAIL could not install the approval verification key")
                 return 1
         except (ValueError, OSError, subprocess.SubprocessError, RuntimeError) as error:
             # Messages here come from argument lists and fixed codes; key bytes are only ever stdin.

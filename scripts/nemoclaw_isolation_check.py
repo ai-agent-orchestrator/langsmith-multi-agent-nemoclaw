@@ -130,7 +130,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dns-server", type=ip_address, default="1.1.1.1", help="public resolver for --dns")
     parser.add_argument("--peer", type=peer_target, action="append", default=[],
                         help="also check that this HOST:PORT is closed (repeatable)")
+    parser.add_argument("--box", choices=["orchestra-code", "orchestra-payments", "orchestra-web"], default=SANDBOX)
+    parser.add_argument("--pg-host", type=host_name, default=None,
+                        help="for orchestra-code, use this provider host as the denied web target")
     args = parser.parse_args(argv)
+    if args.pg_host and args.box == "orchestra-code":
+        args.web_host = args.pg_host
     if len(args.peer) > 8:
         parser.error("at most 8 --peer targets")
     if args.send_prompt and not args.inference_host:
@@ -162,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
                                                 dialect="modern"), ssh=os.environ.get("SSH_BIN", "ssh"))
     source = (ROOT / "orchestra" / "sandbox" / "nemoclaw" / "isolation_probe.py").read_bytes()
     try:
-        command = launcher.argv(SANDBOX, shlex.join((PYTHON, "-I", "-", json.dumps(config))))
+        command = launcher.argv(args.box, shlex.join((PYTHON, "-I", "-", json.dumps(config))))
         done = subprocess.run(command, shell=False, input=source, capture_output=True, timeout=180)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(f"the probe could not run: {type(error).__name__}")
