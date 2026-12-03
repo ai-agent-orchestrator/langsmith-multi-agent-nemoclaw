@@ -132,7 +132,7 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         with store.transaction() if store.persistent else nullcontext():
             if (pre.action == Action.REQUIRE_APPROVAL or spec.side_effect == SideEffect.COMMIT) and not rt.approvals.claim(record, now=rt.clock()):
                 return _blocked("approval_expired_or_consumed", "approval_binding", "pre_tool")
-            output = _execute(args, route_sandbox)
+            output = _execute(args, route_sandbox, record.key)
         if isinstance(output, dict) and output.get("error") in ("sandbox_failed", "sandbox_unavailable"):
             return output
 
@@ -157,7 +157,7 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         rt.events.add("tool", tool=tool.name, agent=agent, args=args, result=labelled, **approval_ref)
         return labelled
 
-    def _execute(args: dict[str, Any], route_sandbox: bool) -> Any:
+    def _execute(args: dict[str, Any], route_sandbox: bool, execution_key: str) -> Any:
         wants_box = route_sandbox or spec.sandbox == "required"
         if rt.events.capture_trace:
             route = "sandbox" if wants_box and rt.sandbox is not None else "direct"
@@ -168,14 +168,18 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
             rt.events.add("sandbox_route", tool=tool.name, agent=agent, sandbox=spec.sandbox_name,
                           route=route, mode=rt.sandbox_mode)
         if spec.side_effect == SideEffect.EXEC and rt.sandbox is None:
-            return {"dry_run": True, "tool": tool.name, "args": args, "note": "sandbox off: not executed"}
+            result = {"dry_run": True, "tool": tool.name, "args": args, "note": "sandbox off: not executed"}
+            preview = getattr(tool, "preview", None)
+            if callable(preview):
+                result.update(preview(args))
+            return result
         if wants_box and rt.sandbox is None and rt.sandbox_mode.startswith("nemoclaw"):
             rt.events.add("sandbox", tool=tool.name, ok=False, error="sandbox_unavailable")
             return {"error": "sandbox_unavailable", "tool": tool.name}   # fail closed
         if wants_box and rt.sandbox is not None:
             req = ExecRequest(
                 sandbox=spec.sandbox_name or "", tool=tool.name, args=args, timeout_s=spec.timeout_s,
-                egress=[e.hostport for e in spec.egress], idempotency_key=args.get("idempotency_key") or None,
+                egress=[e.hostport for e in spec.egress], idempotency_key=args.get("idempotency_key") or (execution_key if spec.side_effect == SideEffect.EXEC else None),
                 local_fn=lambda **kw: tool.invoke(kw), agent=agent,
             )
             # Every sandbox call passes the isolation check, whichever runner is configured.

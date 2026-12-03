@@ -13,7 +13,7 @@ from langchain_core.tools import BaseTool
 from orchestra import registry
 from orchestra.catalog.assets import read_asset
 from orchestra.catalog.frontmatter import parse_markdown
-from orchestra.catalog.tool_mapping import map_claude_tools, workspace_tools
+from orchestra.catalog.tool_mapping import execution_tools, map_claude_tools, workspace_tools
 from orchestra.filters.base import Filter
 from orchestra.modules.review_adapter import MAX_ISSUES
 from orchestra.org import REPO_ROOT
@@ -70,6 +70,8 @@ class ClaudeDevPack:
         path = PLUGINS / "feature-dev" / "agents" / "code-explorer.md"
         prompt = parse_markdown(read_asset(path, PLUGINS), "code-explorer")
         mapped, _ = map_claude_tools(prompt.tools)
+        # Existing explorer grants remain read-only when new Claude tool mappings become available.
+        mapped = [name for name in mapped if name in workspace_tools(SANDBOX)]
         self._agents[EXPLORER] = AgentSpec(
             id=EXPLORER, name="code_explorer", prompt=prompt.body + EXPLORER_RULE, model=prompt.model,
             description=prompt.description[:300], source=path.relative_to(REPO_ROOT).as_posix(),
@@ -78,7 +80,7 @@ class ClaudeDevPack:
 
     def tools(self) -> dict[str, tuple[BaseTool, ToolSpec]]:
         """워크스페이스 읽기 툴."""
-        return workspace_tools(SANDBOX)
+        return {**workspace_tools(SANDBOX), **execution_tools(SANDBOX)}
 
     def agents(self) -> dict[str, AgentSpec]:
         """리뷰어 6명과 code-explorer, feature architect/reviewer."""
