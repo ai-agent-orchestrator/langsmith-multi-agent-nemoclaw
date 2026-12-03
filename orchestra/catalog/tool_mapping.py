@@ -87,7 +87,9 @@ def _open(parts: list[str]) -> Iterator[int]:
     """Yield a read descriptor for a workspace entry, refusing symlinks at every step."""
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise _Refused("workspace_unsupported_platform")
-    root = os.environ.get(WORKSPACE_ENV, "")
+    from ..simulation_workspace import workspace_root
+
+    root = workspace_root.get() or os.environ.get(WORKSPACE_ENV, "")
     if not os.path.isabs(root) or os.path.realpath(root) == os.sep:
         raise _Refused("workspace_not_configured")
     try:

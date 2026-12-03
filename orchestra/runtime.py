@@ -173,6 +173,8 @@ class Runtime:
     services: dict[str, Any] = field(default_factory=dict)
     clock: Callable[[], float] = time.time
     thread_id: str = "default"
+    write_replays: dict = field(default_factory=dict, repr=False)
+    write_lock: Any = field(default_factory=threading.RLock, repr=False)
     graph: Any = field(default=None, repr=False)
     quarantined_threads: set[str] = field(default_factory=set, repr=False)
     ledger_store: LedgerStore | None = field(default=None, repr=False)

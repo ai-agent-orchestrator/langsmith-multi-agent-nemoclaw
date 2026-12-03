@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.messages import ToolMessage
 from langgraph.graph import END
 
+from ..catalog.workflows import build_feature_workflow, check_workflow_teams
 from ..backends import AgentBackend, get_backend
 
 from ..filters.chain import FilterChain, build_chain
@@ -115,6 +116,7 @@ def build_hierarchical_app(
     packs = build_packs(org.domains, services)
     res = resolve(org, packs)
     declared = res.org
+    check_workflow_teams(declared, res)
     check_loop_teams(declared, res)
     org = assert_valid(normalize_fanout(declared))
     res.org = org
@@ -147,6 +149,10 @@ def build_hierarchical_app(
 
     def build_team(t: TeamSpec, is_root: bool) -> Any:
         saver = (checkpointer or MemorySaver()) if is_root else None
+        if t.workflow:
+            workflow = build_feature_workflow(t, {org.agents[m].name: built[m] for m in t.members},
+                                              agent_backend, model_factory, chain, rt)
+            return workflow.compile(checkpointer=saver, name=t.name)
         if t.parallel:
             parallel = build_parallel_team(t, [(built[m], m in org.teams) for m in t.members], rt)
             return parallel.compile(checkpointer=saver, name=t.name)

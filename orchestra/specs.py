@@ -100,6 +100,7 @@ class TeamSpec(BaseModel):
     model: str = "inherit"
     output_mode: Literal["last_message", "full_history"] = "last_message"
     max_fanout: int = Field(default=5, ge=2, le=8)
+    workflow: Optional[Literal["feature_dev_7phase"]] = None
     loop: Optional[LoopSpec] = None
     parallel: bool = False        # Send 팬아웃 (patterns/parallel_team.py), reducer 필수
     reducer: Optional[str] = None
@@ -111,6 +112,13 @@ class TeamSpec(BaseModel):
         if not _IDENT.match(v):
             raise ValueError(f"team name must be an identifier, got {v!r}")
         return v
+
+    @model_validator(mode="after")
+    def _workflow_exclusive(self) -> "TeamSpec":
+        """A deterministic workflow cannot also be a supervisor loop or parallel reducer."""
+        if self.workflow and (self.loop is not None or self.parallel or self.reducer is not None):
+            raise ValueError("workflow cannot combine with loop or parallel")
+        return self
 
     @field_validator("members")
     @classmethod
