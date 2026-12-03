@@ -261,6 +261,7 @@ def test_cleanup_occurs_inside_lease_and_cannot_false_pass(tmp_path,monkeypatch,
     monkeypatch.setenv('ORCHESTRA_CAPABILITY_KEY_FILE',str(key))
     monkeypatch.setenv('NEMOCLAW_TRANSPORT','ssh_stream')
     monkeypatch.setenv('NEMOCLAW_EXEC_VERIFIED','1')
+    monkeypatch.setenv('ORCHESTRA_SANDBOX','nemoclaw')
     held = [False]
     @contextmanager
     def lease():
@@ -300,3 +301,16 @@ def test_timeout_kills_a_grandchild_ignoring_term_and_holding_inherited_fds(tmp_
     assert started.is_file()
     time.sleep(3.2)
     assert not escaped.exists()
+
+
+@pytest.mark.parametrize('mode',['off','fake',''])
+def test_acceptance_never_executes_sandbox_tools_in_off_or_fake_mode(tmp_path,monkeypatch,capsys,mode):
+    monkeypatch.setattr(live,'ROOT',tmp_path)
+    monkeypatch.setenv('ORCHESTRA_SANDBOX',mode)
+    monkeypatch.setenv('NEMOCLAW_TRANSPORT','ssh_stream')
+    monkeypatch.setenv('NEMOCLAW_EXEC_VERIFIED','1')
+    def forbidden(*args,**kwargs):
+        raise AssertionError('live lease must not be acquired')
+    monkeypatch.setattr(live,'suite_lease',forbidden)
+    assert live.main([]) == 2
+    assert 'STEP lock INCOMPLETE' in capsys.readouterr().out

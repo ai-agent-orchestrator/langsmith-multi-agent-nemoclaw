@@ -231,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
         args = parser.parse_args(argv)
         from ...catalog.web_tools import canonical_host
         canonical_host(args.control_web_host)
+        if os.environ.get("ORCHESTRA_SANDBOX") not in {"nemoclaw", "nemoclaw_staging"}:
+            raise ValueError("live_sandbox_mode_required")
         if os.environ.get("NEMOCLAW_TRANSPORT") != "ssh_stream" or os.environ.get("NEMOCLAW_EXEC_VERIFIED") != "1":
             raise ValueError("deployment_unverified")
         with Path(os.environ["ORCHESTRA_CAPABILITY_KEY_FILE"]).open("rb") as handle:
