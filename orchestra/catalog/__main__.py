@@ -9,6 +9,9 @@ from typing import Any
 
 from ..filters.builtin.pii_mask import mask_any
 from .claude_plugins import PluginCatalog
+from .cli_agents import cli_available
+from .lsp_tools import diagnostics_available
+from .web_tools import allowed_hosts
 from .mappings import agent_mappings
 from .skills import SkillLoader
 
@@ -49,6 +52,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{name:<28} {len(plugin.agents):>6} {len(plugin.skills):>6} "
                   f"{len(plugin.commands):>8} {str(bool(plugin.hooks)):>5} {availability}")
         print(", ".join(f"{count} {kind}" for kind, count in catalog.summary().items()))
+        try:
+            web_available = bool(allowed_hosts())
+        except ValueError:
+            web_available = False
+        capabilities = {"todo_write": True, "lsp_diagnostics": diagnostics_available(), "jdtls": False,
+                        "claude_cli": cli_available(), "web_fetch": web_available, "web_search": False}
+        print("TOOLS " + ", ".join(f"{name}:{'available' if enabled else 'unavailable'}"
+                                  for name, enabled in capabilities.items()))
         print("AGENT SOURCE -> RUNTIME MAPPING (full organization is opt-in)")
         for mapping in agent_mappings(catalog):
             print(f"{mapping['source']} -> {mapping['target'] or '-'} {mapping['state']}")

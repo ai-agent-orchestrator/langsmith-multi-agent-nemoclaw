@@ -6,6 +6,7 @@ import threading
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Optional
+from .task_memory import TaskMemory
 from .hitl import ApprovalRecord
 from .ledger import LedgerStore, MemoryLedgerStore, create_ledger_store, LedgerConfigurationError
 from .security.audit_events import AuditUnavailable, audit_record
@@ -173,6 +174,7 @@ class Runtime:
     services: dict[str, Any] = field(default_factory=dict)
     clock: Callable[[], float] = time.time
     thread_id: str = "default"
+    task_memory: TaskMemory = field(default_factory=TaskMemory, repr=False)
     write_replays: dict = field(default_factory=dict, repr=False)
     write_lock: Any = field(default_factory=threading.RLock, repr=False)
     graph: Any = field(default=None, repr=False)

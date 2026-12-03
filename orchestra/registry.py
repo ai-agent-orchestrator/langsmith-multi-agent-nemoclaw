@@ -78,7 +78,15 @@ def resolve(org: OrgSpec, packs: list[DomainPack]) -> Resolved:
         specs += p.filters()
         impls.update(p.filter_impls())
     specs += org.filters  # 조직 공통 필터가 마지막 (같은 name 이면 덮어씀)
-    full = org.model_copy(update={"agents": {**org.agents, **agents}, "teams": teams})
+    from .catalog.cli_agents import configure_cli_agents
+
+    full_agents = {**org.agents, **agents}
+    for identifier, declaration in org.agents.items():
+        if identifier in agents and "exec" in declaration.model_fields_set:
+            # Only execution mode is configurable here; existing packed grants remain authoritative.
+            full_agents[identifier] = agents[identifier].model_copy(update={"exec": declaration.exec})
+    configure_cli_agents(full_agents, tools, agent_domain, tool_domain)
+    full = org.model_copy(update={"agents": full_agents, "teams": teams})
     for a in full.agents.values():
         for tool_name in a.tools:
             if tool_name not in tools:

@@ -4,7 +4,7 @@ from contextvars import ContextVar
 from functools import wraps
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from typing import Iterator
+from typing import Any, Callable, Iterator
 
 workspace_root: ContextVar[str | None] = ContextVar("scenario_workspace", default=None)
 
@@ -19,10 +19,10 @@ def workspace_scope(root: str) -> Iterator[None]:
         workspace_root.reset(token)
 
 
-def scenario_workspace(function):
+def scenario_workspace(function: Callable[..., Any]) -> Callable[..., Any]:
     """Create only bounded synthetic files explicitly owned by a scenario fixture."""
     @wraps(function)
-    def invoke(sc, **kwargs):
+    def invoke(sc: dict | str, **kwargs: Any) -> Any:
         from .simulation import load_scenario
 
         parsed = load_scenario(sc) if isinstance(sc, str) else sc

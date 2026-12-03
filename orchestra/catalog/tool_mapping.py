@@ -52,7 +52,9 @@ def map_claude_tools(names: Iterable[str]) -> tuple[list[str], list[str]]:
     mapped: list[str] = []
     dropped: list[str] = []
     for name in names:
-        if name == "WebFetch":
+        if name == "TodoWrite":
+            mapped.append("todo_write")
+        elif name == "WebFetch":
             from .web_tools import web_tools
 
             if web_tools():

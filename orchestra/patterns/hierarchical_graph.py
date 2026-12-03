@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.messages import ToolMessage
 from langgraph.graph import END
 
+from ..catalog.cli_agents import build_cli_agent
 from ..catalog.workflows import build_feature_workflow, check_workflow_teams
 from ..backends import AgentBackend, get_backend
 
@@ -114,6 +115,7 @@ def build_hierarchical_app(
     services["ledger_store"] = rt.ledger_store
     rt.bind_audit()
 
+    services["task_memory"] = rt.task_memory
     packs = build_packs(org.domains, services)
     res = resolve(org, packs)
     declared = res.org
@@ -149,6 +151,8 @@ def build_hierarchical_app(
         tools = [wrap_tool(res.tools[t][0], res.tools[t][1], chain, rt, agent=a.name, domain=res.tool_domain[t])
                  for t in a.tools]
         tools += [make_handoff(id_to_name[h], rt, source=a.name) for h in a.handoff_to]
+        if a.exec == "cli":
+            return build_cli_agent(a.model_copy(update={"prompt": prompt_text(a.prompt)}), tools, chain)
         model = model_factory(role=a.name, alias=a.model, sensitivity=_sensitivity(a, res), kind="agent")
         return agent_backend.agent(a.model_copy(update={"prompt": prompt_text(a.prompt)}), model, tools, chain)
 

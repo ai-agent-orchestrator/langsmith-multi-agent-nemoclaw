@@ -58,6 +58,7 @@ class AgentSpec(BaseModel):
     model: str = "inherit"
     description: str = ""
     source: Optional[str] = None
+    exec: Literal["ported", "cli"] = "ported"
     max_tools: int = 3
     max_tool_calls: int = 8
     handoff_to: list[str] = Field(default_factory=list)  # 같은 팀 형제 AgentSpec.id
