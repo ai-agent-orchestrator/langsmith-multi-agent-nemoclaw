@@ -8,6 +8,8 @@ process can hold ~/.nemoclaw-portable-host.lock and block every later call.
 from __future__ import annotations
 
 import contextlib
+from contextvars import ContextVar
+from typing import Any, Iterator, Mapping
 import fcntl
 import math
 import os
@@ -35,6 +37,37 @@ _LOCK_PATH = Path(os.environ.get("ORCHESTRA_NEMOCLAW_CLI_LOCK",
                                  Path.home() / ".cache" / "orchestra" / "nemoclaw-cli.lock"))
 
 
+CLI_LOCK_FD_ENV = "ORCHESTRA_NEMOCLAW_CLI_LOCK_FD"
+_lease: ContextVar[int | None] = ContextVar("nemoclaw_cli_lease", default=None)
+_lease_thread_lock = threading.RLock()
+
+
+def _lease_fd(environ: Mapping[str, str]) -> int | None:
+    try:
+        raw = environ.get(CLI_LOCK_FD_ENV)
+        fd = int(raw) if raw is not None else _lease.get()
+        if fd is None or fd < 3:
+            return None
+        held, expected = os.fstat(fd), os.stat(_LOCK_PATH)
+        if (held.st_dev, held.st_ino) != (expected.st_dev, expected.st_ino):
+            return None
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except (OSError, ValueError):
+        return None
+
+
+@contextlib.contextmanager
+def cli_lease(deadline: float) -> Iterator[int]:
+    """Hold the existing CLI mutex across a suite; children inherit only this lock descriptor."""
+    with _single_flight(deadline) as fd:
+        token = _lease.set(fd)
+        try:
+            yield fd
+        finally:
+            _lease.reset(token)
+
+
 def _child_env() -> dict[str, str]:
     """NemoClaw sends operation telemetry by default (v0.0.141+); keep it off unless explicitly enabled."""
     env = dict(os.environ)
@@ -44,24 +77,25 @@ def _child_env() -> dict[str, str]:
 
 
 def _kill_group(process: subprocess.Popen[bytes]) -> None:
-    """Terminate the whole process group so no nemoclaw child keeps the host lock."""
-    try:
-        pgid = os.getpgid(process.pid)
-    except OSError:
-        return
+    """Kill the original session group even if its leader has exited or a descendant ignores TERM."""
+    # Every caller starts a new session, so the original process PID is its stable group ID.
     for sig in (signal.SIGTERM, signal.SIGKILL):
         with contextlib.suppress(OSError):
-            os.killpg(pgid, sig)
+            os.killpg(process.pid, sig)
         try:
-            process.wait(timeout=2)
-            return
+            process.wait(timeout=0.5 if sig == signal.SIGTERM else 2)
         except subprocess.TimeoutExpired:
-            continue
+            pass
 
 
 @contextlib.contextmanager
 def _single_flight(deadline: float):
     """Serialize our own nemoclaw calls so they never contend for NemoClaw's host lock."""
+    inherited = _lease_fd(os.environ)
+    if inherited is not None:
+        with _lease_thread_lock:
+            yield inherited
+        return
     _LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(_LOCK_PATH, "a+") as handle:
         while True:
@@ -73,7 +107,7 @@ def _single_flight(deadline: float):
                     raise TimeoutError("cli_busy") from None
                 time.sleep(0.1)
         try:
-            yield
+            yield handle.fileno()
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
@@ -85,7 +119,9 @@ def _run_bounded(argv: list[str], *, timeout: float, input_text: str | None,
     Raw stderr never leaves this function: the returned stderr is empty, or only the fixed
     host-lock marker when the child reported it.
     """
-    process = subprocess.Popen(argv, shell=False, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+    inherited = _lease_fd(env if env is not None else os.environ)
+    options: dict[str, Any] = {"pass_fds": (inherited,)} if inherited is not None else {}
+    process = subprocess.Popen(argv, **options, shell=False, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=cwd,
                                start_new_session=True)
     output = bytearray()
@@ -140,6 +176,9 @@ def _run_bounded(argv: list[str], *, timeout: float, input_text: str | None,
     if overflow.is_set():
         raise ValueError("cli_output_too_large")
     if any(thread.is_alive() for thread in threads):
+        _kill_group(process)
+        for thread in threads:
+            thread.join(timeout=1)
         raise ValueError("cli_pipe_incomplete")
     marker = _HOST_LOCK_MARKER if _HOST_LOCK_MARKER.encode() in errors else ""
     return subprocess.CompletedProcess(argv, process.returncode, output.decode("utf-8", errors="replace"), marker)
