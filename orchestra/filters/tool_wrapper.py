@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any, Optional
 import os
 import math
+from pathlib import Path
+from ..security.approval_proof import ApprovalAuthority, derive_approval_key
 from contextlib import nullcontext
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -125,14 +127,44 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         if spec.side_effect == SideEffect.COMMIT and not rt.approvals.is_granted(key, binding=record, now=rt.clock()):
             return _blocked("commit_without_approval", "tool_wrapper", "pre_tool")
 
+        issuer = None
+        raw_runner = rt.sandbox
+        # Only known decorators may unwrap the explicitly local Fake runner.
+        from ..observability.tracing import TracedSandbox
+        for _ in range(8):
+            if isinstance(raw_runner, TracedSandbox):
+                raw_runner = raw_runner.wrapped
+            elif isinstance(raw_runner, IsolatingSandboxRunner):
+                raw_runner = raw_runner.inner
+            else:
+                break
+        remote_payment = (spec.side_effect == SideEffect.COMMIT and spec.sandbox_name == "orchestra-payments"
+                          and raw_runner is not None and not isinstance(raw_runner, FakeSandboxRunner))
+        if remote_payment:
+            issuer = rt.services.get("approval_authority")
+            if not isinstance(issuer, ApprovalAuthority):
+                try:
+                    with Path(os.environ["ORCHESTRA_CAPABILITY_KEY_FILE"]).open("rb") as key_file:
+                        master = key_file.read(4097)
+                    if len(master) > 4096:
+                        raise ValueError
+                    issuer = ApprovalAuthority(derive_approval_key(master, "orchestra-payments"))
+                except Exception:
+                    return _blocked("approval_proof_unavailable", "approval_binding", "pre_tool")
         store = rt.approvals.store
         if store.persistent and spec.side_effect == SideEffect.COMMIT:
-            if tool.name not in rt.services.get("ledger_atomic_tools", set()) or (rt.sandbox is not None and not isinstance(rt.sandbox, FakeSandboxRunner)):
+            if not remote_payment and (tool.name not in rt.services.get("ledger_atomic_tools", set())
+                                       or (rt.sandbox is not None and not isinstance(raw_runner, FakeSandboxRunner))):
                 return _blocked("persistent_payment_transport_not_transactional", "approval_binding", "pre_tool")
         with store.transaction() if store.persistent else nullcontext():
             if (pre.action == Action.REQUIRE_APPROVAL or spec.side_effect == SideEffect.COMMIT) and not rt.approvals.claim(record, now=rt.clock()):
                 return _blocked("approval_expired_or_consumed", "approval_binding", "pre_tool")
-            output = _execute(args, route_sandbox, record.key)
+            try:
+                proof = issuer.issue(key=record.key, tool=tool.name, args=args, amount=record.amount,
+                                     ttl_s=min(300.0, record.expires_at - rt.clock())).model_dump() if issuer else None
+            except Exception:
+                return _blocked("approval_proof_unavailable", "approval_binding", "pre_tool")
+            output = _execute(args, route_sandbox, record.key, proof)
         if isinstance(output, dict) and output.get("error") in ("sandbox_failed", "sandbox_unavailable"):
             return output
 
@@ -157,7 +189,7 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         rt.events.add("tool", tool=tool.name, agent=agent, args=args, result=labelled, **approval_ref)
         return labelled
 
-    def _execute(args: dict[str, Any], route_sandbox: bool, execution_key: str) -> Any:
+    def _execute(args: dict[str, Any], route_sandbox: bool, execution_key: str, proof: dict | None) -> Any:
         wants_box = route_sandbox or spec.sandbox == "required"
         if rt.events.capture_trace:
             route = "sandbox" if wants_box and rt.sandbox is not None else "direct"
@@ -179,8 +211,8 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         if wants_box and rt.sandbox is not None:
             req = ExecRequest(
                 sandbox=spec.sandbox_name or "", tool=tool.name, args=args, timeout_s=spec.timeout_s,
-                egress=[e.hostport for e in spec.egress], idempotency_key=args.get("idempotency_key") or (execution_key if spec.side_effect == SideEffect.EXEC else None),
-                local_fn=lambda **kw: tool.invoke(kw), agent=agent,
+                egress=[e.hostport for e in spec.egress], idempotency_key=proof["key"] if proof else (args.get("idempotency_key") or (execution_key if spec.side_effect == SideEffect.EXEC else None)),
+                local_fn=lambda **kw: tool.invoke(kw), agent=agent, approval_proof=proof,
             )
             # Every sandbox call passes the isolation check, whichever runner is configured.
             runner = rt.sandbox
