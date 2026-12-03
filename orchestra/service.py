@@ -37,6 +37,9 @@ def _text(msg: Any) -> str:
 class OrchestraService:
     def __init__(self, app: BuiltApp, *, config_hook: Optional[Callable[[dict, str], dict]] = None,
                  scope: Optional[Callable[[], ContextManager]] = None):
+        from .sandbox.nemoclaw.startup import check_startup
+
+        check_startup(app)
         self.app = app
         self.config_hook = config_hook      # (config, thread_id) -> config  (태그/메타데이터/콜백 추가)
         self.scope = scope or nullcontext   # 예: tracing_scope(mode)

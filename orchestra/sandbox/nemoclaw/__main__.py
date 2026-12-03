@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     """Resolve a declared organization and diagnose its sandbox contracts."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["doctor"])
-    parser.add_argument("--org", required=True)
+    parser.add_argument("--org", default="orgs/claude_dev.yaml")
     parser.add_argument("--security-mode", choices=["closed", "masked", "self_hosted"], default="closed")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -26,7 +26,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             result = {"dry_run": True, "commands": [runner.cli.command("policy_get", sandbox=s) for s in runner.expected]}
         else:
-            result = runner.doctor()
+            from .diagnostics import diagnose
+
+            result = diagnose(runner)
         print(json.dumps(result))
         return 0 if args.dry_run or result.get("ok") else 1
     except Exception:
