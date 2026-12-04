@@ -12,7 +12,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/orchestra
 COPY nemoclaw/requirements-worker.lock /opt/orchestra/requirements-worker.lock
-RUN python -m venv /opt/orchestra/venv \
+# Keep the actual executable inside the path admitted by generated binary policies.
+RUN python -m venv --copies /opt/orchestra/venv \
+    && ln -sf python3 /opt/orchestra/venv/bin/python \
     && /opt/orchestra/venv/bin/pip install --no-cache-dir -r requirements-worker.lock \
     && /opt/orchestra/venv/bin/python -c "import pathlib, sysconfig; pathlib.Path(sysconfig.get_paths()['purelib'], 'orchestra.pth').write_text('/opt/orchestra\\n')" \
     && printf 'export %s\n' \
