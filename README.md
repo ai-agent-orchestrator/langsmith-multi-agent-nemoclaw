@@ -6,6 +6,18 @@
 
 [Security controls](docs/SECURITY_CONTROLS.md) · [NemoClaw common problems](docs/NEMOCLAW_KNOWN_ISSUES.md)
 
+<!-- docs:start -->
+## Document log
+
+| Date | Name | Function | Summary |
+|---|---|---|---|
+| 2026-12-03 | [001-le1-trend](docs/loop-eval/001-le1-trend.md) | loop-eval task spec 1 | Run history and trend view. Planned, not run |
+| 2026-12-03 | [002-le2-import-runs](docs/loop-eval/002-le2-import-runs.md) | loop-eval task spec 2 | Read exported LangSmith runs. Planned, not run |
+| 2026-12-03 | [003-le3-judge](docs/loop-eval/003-le3-judge.md) | loop-eval task spec 3 | Injected judge function. Planned, not run |
+| 2026-12-03 | [004-le4-loop2](docs/loop-eval/004-le4-loop2.md) | loop-eval task spec 4 | Case skeleton for the second loop. Planned, not run |
+| 2026-12-03 | [loop-eval dashboard](docs/loop-eval/loop-eval-dashboard.png) | Example screen | First operations view, from synthetic cases. The `loop_eval` code is not in this repository yet |
+<!-- docs:end -->
+
 ## Security controls (#1–#37)
 
 > This table describes the purpose of each branch. It does not state that every control is active in the latest code or verified on a real installation.

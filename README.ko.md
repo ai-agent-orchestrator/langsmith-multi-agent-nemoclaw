@@ -6,6 +6,18 @@
 
 [보안 통제 표](docs/SECURITY_CONTROLS.md) · [NemoClaw 흔한 문제](docs/NEMOCLAW_KNOWN_ISSUES.ko.md)
 
+<!-- docs:start -->
+## 문서 누적표
+
+| 날짜 | 이름 | 기능 | 간단 설명 |
+|---|---|---|---|
+| 2026-12-03 | [001-le1-trend](docs/loop-eval/001-le1-trend.md) | loop-eval 작업 명세 1 | 실행 이력과 추이 화면. 계획, 실행 전 |
+| 2026-12-03 | [002-le2-import-runs](docs/loop-eval/002-le2-import-runs.md) | loop-eval 작업 명세 2 | 내보낸 LangSmith run 읽기. 계획, 실행 전 |
+| 2026-12-03 | [003-le3-judge](docs/loop-eval/003-le3-judge.md) | loop-eval 작업 명세 3 | 주입식 판정자. 계획, 실행 전 |
+| 2026-12-03 | [004-le4-loop2](docs/loop-eval/004-le4-loop2.md) | loop-eval 작업 명세 4 | Loop 2차 시작용 사례 뼈대. 계획, 실행 전 |
+| 2026-12-03 | [loop-eval 화면 예시](docs/loop-eval/loop-eval-dashboard.png) | 화면 예시 | 합성 사례로 만든 운영 첫 화면. `loop_eval` 코드는 아직 이 저장소에 없음 |
+<!-- docs:end -->
+
 ## NemoClaw 샌드박스 — 격리 점검 12 / 12
 
 실설치 · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · [점검 스크립트](scripts/nemoclaw_isolation_check.py)
