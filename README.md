@@ -100,15 +100,23 @@ Real install · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · 
 
 ## Status
 
-| Area | Status |
-|---|---|
-| Hierarchy, 5-stage filters, approval, mock payment, 11 scenarios | ✅ offline |
-| LangSmith, 24 features | ✅ offline · ⬜ real server |
-| NemoClaw egress policy generation | ✅ offline |
-| NemoClaw worker: read-only tools, timeout reply, isolation | ✅ real install |
-| Tool time limit, external stop file | ✅ offline |
-| Real LLM | ⬜ |
-| Egress isolation, plugin intake, refusal codes in traces | ✅ offline |
-| Sandbox CPU / memory limits, load, restart, DNS and neighbour checks | ✅ offline · ⬜ real install |
-| File upload into the sandbox | ⬜ |
-| Write and shell tools, Claude tool adapters, more scenarios | ⬜ |
+Development T6–T22 is implemented and tested offline. The latest three-box real-install acceptance is pending.
+There are **15 deterministic scenarios**, exercised with the shared graph and both agent backends.
+[Operator runbook: previews, presets, keys, acceptance, rollback](nemoclaw/README.md).
+
+| Area | Offline | Real install / remaining evidence |
+|---|---|---|
+| Hierarchy, five filter stages, approval binding, mock payment, 15 scenarios | ✅ offline | ⬜ real model not called |
+| Legacy code worker: handshake, fs_list/path refusal, timeout reply, 12 isolation checks | ✅ offline | ✅ historical 2026-11-27 only; ⬜ latest image |
+| Workspace transfer, atomic write/edit, bounded shell, guardrail/hookify, startup drift check | ✅ offline | ⬜ latest real install not run |
+| Payment approval proofs, durable mock capture/replay, refusal checks | ✅ offline | ⬜ payment sandbox not run; no live PG |
+| Separate HTTPS web worker, redirects/TLS/response caps, egress refusal isolation | ✅ offline | ⬜ web sandbox not run |
+| Seven-stage feature workflow, platform skill reads, validated review | ✅ offline | ⬜ real LLM not called |
+| Ephemeral TODO, optional LSP/CLI, opt-in output style | ✅ offline with fake executables | ⬜ latest worker/model integration |
+| LangSmith 24 features, masking and trace reason codes | ✅ offline | ⬜ real server |
+| Default CPU/memory limits, load/restart, DNS and neighbour checks | ✅ offline | ⬜ enforcement/measurements on latest install |
+| Locked acceptance suite: transfer, EXEC, mock payments, web, cleanup and fixed reports | ✅ offline | ⬜ latest three-box ACCEPTANCE=PASS |
+
+Acceptance does not provision sandboxes or change policy. It writes only its own synthetic fixtures and private reports.
+Missing prerequisites, unavailable controls and required SKIP remain INCOMPLETE. The old isolation result above is historical;
+it does not certify the latest three-box deployment. Real model calls, live payments and external decision-service integration remain outside this development scope.

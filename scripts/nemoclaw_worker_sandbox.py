@@ -40,8 +40,10 @@ _MEMORY_RE = re.compile(r"[0-9]{1,12}(?:Ki|Mi|Gi|Ti|K|M|G|T)")
 _INSTALL_KEY = f"umask 077 && cat > {KEY_PATH}.new && chmod 400 {KEY_PATH}.new && mv -f {KEY_PATH}.new {KEY_PATH}"
 
 
-def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, sandbox: str = SANDBOX) -> int:
+def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, sandbox: str = SANDBOX, code_org: str | None = None) -> int:
     """Copy only git-tracked image inputs into an empty directory; return the number of files."""
+    if code_org is not None and (sandbox != SANDBOX or code_org not in {"claude_dev", "claude_dev_full"}):
+        raise ValueError("code_organization_invalid")
     if _BASE_RE.fullmatch(python_base) is None:
         raise ValueError("python base must be an image reference with a sha256 digest")
     if destination.exists() and any(destination.iterdir()):
@@ -64,6 +66,19 @@ def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, san
     if sandbox != SANDBOX:
         organization = "concert_payment" if sandbox == "orchestra-payments" else "web_worker"
         dockerfile = dockerfile.replace("/opt/orchestra/orgs/claude_dev.yaml", f"/opt/orchestra/orgs/{organization}.yaml")
+    if sandbox == SANDBOX and code_org is not None:
+        dockerfile = dockerfile.replace("/opt/orchestra/orgs/claude_dev.yaml", f"/opt/orchestra/orgs/{code_org}.yaml")
+    if sandbox == "orchestra-payments" and os.environ.get("PAYMENT_PROVIDER_HOST"):
+        from orchestra.catalog.web_tools import canonical_host
+
+        host = canonical_host(os.environ["PAYMENT_PROVIDER_HOST"])
+        lines = dockerfile.splitlines(keepends=True)
+        expanded = []
+        for line in lines:
+            expanded.append(line)
+            if "NEMOCLAW_DISABLE_TELEMETRY=1" in line:
+                expanded.append(line.replace("NEMOCLAW_DISABLE_TELEMETRY=1", "PAYMENT_PROVIDER_HOST=" + host))
+        dockerfile = "".join(expanded)
     if sandbox == "orchestra-web":
         from orchestra.catalog.web_tools import allowed_hosts
 
@@ -174,9 +189,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cpu", type=cpu_quantity, default=None, help="CPU limit for the new sandbox")
     parser.add_argument("--memory", type=memory_quantity, default=None, help="memory limit for the new sandbox")
     parser.add_argument("--box", choices=sorted(DEFAULT_LIMITS), default=SANDBOX)
+    parser.add_argument("--org", dest="code_org", choices=["claude_dev", "claude_dev_full"], default=None,
+                        help="code worker organization; existing default remains claude_dev")
     parser.add_argument("--print", action="store_true", dest="print_only")
     parser.add_argument("--no-limits", action="store_true")
     args = parser.parse_args(argv)
+    if args.code_org is not None and args.box != SANDBOX:
+        parser.error("--org applies only to orchestra-code")
     if args.print_only and args.yes:
         parser.error("--print and --run cannot be combined")
     if args.no_limits and (args.cpu or args.memory):
@@ -205,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--python-base is required")
         print(f"PLAN box={args.box} policy=nemoclaw/{policy_name}")
         print(f"LIMITS cpu={args.cpu or 'none'} memory={args.memory or 'none'}")
+        if args.code_org is not None:
+            print(f"ORG name={args.code_org}")
         print("DRY RUN - set --python-base to a reviewed digest-pinned image; --run is required to create.")
         return 0
     key_file = args.key_file or Path(os.environ.get("ORCHESTRA_CAPABILITY_KEY_FILE")
@@ -213,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="orchestra-worker-") as directory:
         context = Path(directory)
         try:
-            count = stage_context(context, args.python_base, sandbox=args.box)
+            count = stage_context(context, args.python_base, sandbox=args.box, code_org=args.code_org)
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             print(f"FAIL staging: {error}")
             return 1

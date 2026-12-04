@@ -10,6 +10,24 @@
 
 ---
 
+## 최신 인수시험·워커 구성
+
+T6–T22 개발·오프라인 검증 완료. [운영 절차](../nemoclaw/README.md).
+아래 과거 실측을 최신 이미지 검증으로 확대하지 않는다.
+
+| 증상 | 의미 / 조치 |
+|---|---|
+| ACCEPTANCE=INCOMPLETE / STEP lock INCOMPLETE | 다른 점검·native CLI 세션을 닫고 잠금을 읽기 전용으로 확인. 인수시험이 잠금 회수·소유자 종료를 하지 않는다. |
+| EXEC 점검 worker_capability_denied / worker_tool_forbidden | code 이미지를 --org claude_dev_full로 staging. 기존 기본 grant는 유지되므로 별도 검토·재생성 필요. |
+| mock에서도 결제 설정/정책 미확인 | 검토한 PAYMENT_PROVIDER_HOST로 프리셋·이미지 프로필을 맞춘다. mock 인수시험에는 실제 결제 키가 필요 없다. |
+| web SKIP인데 최종 INCOMPLETE | 필수 doctor·drift가 3개 박스 근거를 요구한다. 빠진 증거를 숨기지 말고 baseline을 준비한다. |
+| 격리 UNKNOWN | 호스트 TCP·HTTP·DNS 대조군 접근을 확인하고 허용 목록 밖 --control-web-host 사용. 연결 실패만으로 격리 성공을 판정하지 않는다. |
+| out/acceptance/.receipts에 receipt 남음 | 원격 생성/정리 미확인. 토큰을 보존하고 해당 fixture만 소유권 검사 --delete로 복구. |
+| worker_execution_indeterminate | 제공자 장부를 대조한다. journal 삭제·새 키로 무조건 재결제하지 않는다. |
+
+고정 상태만 출력하며 cleanup도 필수다. 실제 CLI/probe 잠금을 공유한다.
+scripts/worker_lock.py는 실행 잠금이 아니라 의존성 스냅샷 생성기다. native 명령의 동시 실행은 운영자가 별도 조정한다.
+
 ## 0. 한눈에 보기
 
 | # | 증상 | 원인 | 바로 할 일 | 우리 코드의 대응 |

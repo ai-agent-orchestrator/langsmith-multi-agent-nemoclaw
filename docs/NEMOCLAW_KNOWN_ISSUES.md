@@ -10,6 +10,24 @@
 
 ---
 
+## Latest acceptance and worker setup
+
+Development T6–T22 is complete offline. [Operator runbook](../nemoclaw/README.md).
+The historical measurements below do not verify the latest images.
+
+| Symptom | Meaning / action |
+|---|---|
+| ACCEPTANCE=INCOMPLETE / STEP lock INCOMPLETE | Close other diagnostic/native CLI sessions; inspect locks read-only. The suite never cleans locks or kills their owner. |
+| EXEC probes return worker_capability_denied / worker_tool_forbidden | Stage the code image with --org claude_dev_full. Legacy default grants remain unchanged. Review/rebuild separately. |
+| Payment configuration/policy unavailable even in mock mode | Set the reviewed PAYMENT_PROVIDER_HOST for policy generation and image staging; align presets. No real payment key is needed for mock acceptance. |
+| Optional web SKIP but final INCOMPLETE | Mandatory doctor/drift still require evidence for all three declared boxes; prepare the baseline rather than hiding missing evidence. |
+| Isolation unknown | Host-side TCP/HTTP/DNS controls must be reachable; choose --control-web-host outside the allow-list. A connection failure alone is not proof of isolation. |
+| Receipt retained under out/acceptance/.receipts | Remote creation/deletion is uncertain. Preserve the token and use the existing ownership-aware --delete recovery only for that fixture. |
+| worker_execution_indeterminate | Reconcile the provider ledger; do not clear journals or retry a payment with a fresh key blindly. |
+
+The suite emits fixed statuses only and adds mandatory cleanup. It shares the actual CLI/probe locks;
+scripts/worker_lock.py is a dependency snapshot generator, not the execution mutex. Native command use must still be coordinated by the operator.
+
 ## 0. At a glance
 
 | # | Symptom | Cause | Do this now | How our code responds |
