@@ -55,7 +55,8 @@ class OrchestraService:
             first = intr[0]
             if self.app.runtime.events.capture_trace:
                 value = first.value if isinstance(first.value, dict) else {}
-                self.app.runtime.events.add("approval_request", tool=value.get("tool"), ask=value.get("ask", ""))
+                self.app.runtime.events.add("clarification_request" if value.get("kind") == "clarify" else "approval_request",
+                                            tool=value.get("tool"), ask=value.get("ask", ""))
             return {"answer": "", "blocked": False, "reason": "", "thread_id": thread_id,
                     "interrupt": {"id": getattr(first, "id", None), "payload": first.value}}
         answer = _text(result["messages"][-1]) if result.get("messages") else ""
@@ -74,7 +75,7 @@ class OrchestraService:
             return _denied(f"차단: 보안 정책 위반 요청입니다 ({gate.reason})", gate.blocked_by, gate.reason, thread_id)
         return self._invoke({"messages": [("user", question)]}, thread_id, user_id)
 
-    def resume(self, thread_id: str, decision: bool | dict, *, user_id: str = "anonymous") -> dict:
+    def resume(self, thread_id: str, decision: bool | dict | str, *, user_id: str = "anonymous") -> dict:
         """interrupt 에 대한 사용자 응답으로 그래프를 재개한다."""
         stop = self.app.runtime.security_control.guard("")
         if stop is not None:  # 대기 중인 interrupt 는 건드리지 않아 해제 후 다시 재개할 수 있다.

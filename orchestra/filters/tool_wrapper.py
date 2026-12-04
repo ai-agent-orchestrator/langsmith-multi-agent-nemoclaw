@@ -15,6 +15,7 @@ from contextlib import nullcontext
 
 from langchain_core.tools import BaseTool, StructuredTool
 
+from ..catalog.execution_scope import write_key
 from .. import hitl
 from ..runtime import Runtime
 from ..sandbox.base import ExecRequest
@@ -190,6 +191,7 @@ def wrap_tool(tool: BaseTool, spec: ToolSpec, chain: FilterChain, rt: Runtime, *
         return labelled
 
     def _execute(args: dict[str, Any], route_sandbox: bool, execution_key: str, proof: dict | None) -> Any:
+        execution_key = write_key(tool.name, args) or execution_key
         wants_box = route_sandbox or spec.sandbox == "required"
         if rt.events.capture_trace:
             route = "sandbox" if wants_box and rt.sandbox is not None else "direct"

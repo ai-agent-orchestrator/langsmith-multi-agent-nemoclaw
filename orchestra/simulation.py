@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 import yaml
 
+from .simulation_workspace import scenario_workspace
 from .models.factory import ScriptedModelFactory
 from .org import REPO_ROOT, depth
 from .patterns.hierarchical_graph import BuiltApp, build_hierarchical_app
@@ -30,7 +31,7 @@ class SimResult:
     events: EventLog
     final: dict
     interrupts: list[dict] = field(default_factory=list)
-    decisions: list[bool] = field(default_factory=list)
+    decisions: list[bool | str] = field(default_factory=list)
     leftovers: dict[str, int] = field(default_factory=dict)
     sandbox: Any = None
 
@@ -46,6 +47,7 @@ def list_scenarios() -> list[str]:
     return sorted(p.stem for p in (REPO_ROOT / "scenarios").glob("*.yaml"))
 
 
+@scenario_workspace
 def run_scenario(sc: dict | str, *, sandbox: str = "fake", approve: Optional[list[bool]] = None,
                  security_mode: str = "closed", observation: Any = None, backend: Optional[str] = None,
                  org: str | Path | None = None, pattern: str = "graph", trace: bool = False) -> SimResult:
@@ -89,9 +91,11 @@ def run_scenario(sc: dict | str, *, sandbox: str = "fake", approve: Optional[lis
     decisions = list(approve if approve is not None else sc.get("approve", [True]))
     out = svc.ask(sc["request"], thread_id=tid)
     interrupts, used = [], []
+    answers = list(sc.get("answers", []))
     while out.get("interrupt"):
         interrupts.append(out["interrupt"]["payload"])
-        d = decisions.pop(0) if decisions else False  # 응답이 없으면 거절(fail closed)
+        d = ((answers.pop(0) if answers else "") if out["interrupt"]["payload"].get("kind") == "clarify"
+             else decisions.pop(0) if decisions else False)  # 응답이 없으면 거절(fail closed)
         used.append(d)
         out = svc.resume(tid, d)
     return SimResult(sc, app, events, out, interrupts, used, factory.leftovers(), runner)
@@ -190,6 +194,9 @@ def render(res: SimResult) -> str:
         elif e.kind == "report":
             lines.append(f"      [REPORT {d['team']}] {d['status']}: {d['summary']}")
     for i, p in enumerate(res.interrupts):
+        if p.get("kind") == "clarify":
+            lines.append(f"\n[interrupt #{i + 1}] 확인 질문 → 답변 수신")
+            continue
         lines.append(f"\n[interrupt #{i + 1}] {p.get('ask')}  → 응답: {'예' if res.decisions[i] else '아니오'}")
     lines += ["", "최종 답변:", f"  {res.final['answer']}", "",
               f"슈퍼바이저(총괄/팀장) LLM 호출 {sup_n}회, 전체 LLM 호출 {llm_n}회 (조직 깊이 {depth(org)})"]

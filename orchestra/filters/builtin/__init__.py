@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ..base import Filter
+from .output_style import output_style
 from .budget import budget
 from .code_guardrail import CodeGuardrail
 from ...modules.guardrail_adapter import GuardrailFilter
@@ -16,6 +17,7 @@ BUILTIN_FILTERS: dict[str, Callable[..., Filter]] = {
     "pii_mask": pii_mask,
     "side_effect_policy": side_effect_policy,
     "budget": budget,
+    "output_style": output_style,
     "guardrail": GuardrailFilter,
     "code_guardrail": CodeGuardrail,
 }

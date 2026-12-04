@@ -1,0 +1,57 @@
+name: claude_dev_validated
+domains:
+- claude_dev_full
+root: engineering_director
+teams:
+  engineering_director:
+    members:
+    - review_validated
+  review_validated:
+    members:
+    - pr-review-toolkit/code-reviewer
+    - pr-review-toolkit/code-simplifier
+    - pr-review-toolkit/comment-analyzer
+    - pr-review-toolkit/pr-test-analyzer
+    - pr-review-toolkit/silent-failure-hunter
+    - pr-review-toolkit/type-design-analyzer
+    parallel: true
+    max_fanout: 8
+    reducer: review_validate
+filters:
+- name: guardrail
+  stages:
+  - pre_request
+  - pre_tool
+  - post_tool
+  order: 30
+- name: code_guardrail
+  stages:
+  - pre_tool
+  order: 25
+- name: hookify
+  stages:
+  - pre_tool
+  order: 20
+  params:
+    rules:
+    - third_party/claude_plugins/plugins/hookify/examples/dangerous-rm.local.md
+    - third_party/claude_plugins/plugins/hookify/examples/sensitive-files-warning.local.md
+- name: request_gate
+  stages:
+  - pre_request
+  order: 10
+- name: side_effect_policy
+  stages:
+  - pre_tool
+  order: 50
+- name: pii_mask
+  stages:
+  - post_tool
+  - pre_response
+  order: 90
+- name: budget
+  stages:
+  - pre_tool
+  order: 5
+  params:
+    max_tool_calls: 20

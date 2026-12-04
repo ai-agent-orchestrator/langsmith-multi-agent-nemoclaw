@@ -14,6 +14,8 @@ from langchain_core.runnables import Runnable
 from langchain_core.messages import ToolMessage
 from langgraph.graph import END
 
+from ..catalog.cli_agents import build_cli_agent
+from ..catalog.workflows import build_feature_workflow, check_workflow_teams
 from ..backends import AgentBackend, get_backend
 
 from ..filters.chain import FilterChain, build_chain
@@ -25,6 +27,7 @@ from ..runtime import Runtime
 from ..specs import AgentSpec, OrgSpec, TeamSpec
 from .hierarchical_tools import make_escalate, make_handoff, make_report
 from .loop_team import build_loop_team, check_loop_teams
+from .validated_review import build_validated_review
 from .parallel_team import build_parallel_team, check_parallel_teams
 
 
@@ -112,9 +115,15 @@ def build_hierarchical_app(
     services["ledger_store"] = rt.ledger_store
     rt.bind_audit()
 
+    services["task_memory"] = rt.task_memory
     packs = build_packs(org.domains, services)
     res = resolve(org, packs)
     declared = res.org
+    for team in declared.teams.values():
+        if team.reducer == "review_validate" and (not team.parallel or len(team.members) > team.max_fanout
+                                                  or any(member in declared.teams for member in team.members)):
+            raise ValueError("validated review requires bounded direct agent members")
+    check_workflow_teams(declared, res)
     check_loop_teams(declared, res)
     org = assert_valid(normalize_fanout(declared))
     res.org = org
@@ -142,11 +151,20 @@ def build_hierarchical_app(
         tools = [wrap_tool(res.tools[t][0], res.tools[t][1], chain, rt, agent=a.name, domain=res.tool_domain[t])
                  for t in a.tools]
         tools += [make_handoff(id_to_name[h], rt, source=a.name) for h in a.handoff_to]
+        if a.exec == "cli":
+            return build_cli_agent(a.model_copy(update={"prompt": prompt_text(a.prompt)}), tools, chain)
         model = model_factory(role=a.name, alias=a.model, sensitivity=_sensitivity(a, res), kind="agent")
         return agent_backend.agent(a.model_copy(update={"prompt": prompt_text(a.prompt)}), model, tools, chain)
 
     def build_team(t: TeamSpec, is_root: bool) -> Any:
         saver = (checkpointer or MemorySaver()) if is_root else None
+        if t.workflow:
+            workflow = build_feature_workflow(t, {org.agents[m].name: built[m] for m in t.members},
+                                              agent_backend, model_factory, chain, rt)
+            return workflow.compile(checkpointer=saver, name=t.name)
+        if t.parallel and t.reducer == "review_validate":
+            review = build_validated_review(t, [built[m] for m in t.members], agent_backend, model_factory, chain, rt)
+            return review.compile(checkpointer=saver, name=t.name)
         if t.parallel:
             parallel = build_parallel_team(t, [(built[m], m in org.teams) for m in t.members], rt)
             return parallel.compile(checkpointer=saver, name=t.name)

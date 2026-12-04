@@ -30,7 +30,8 @@ class Reducer:
     combine: Callable[[list[dict[str, Any]]], str]
 
 
-REDUCERS = {"review_aggregate": Reducer(reviewer_reports, child_reports, review_document)}
+REDUCERS = {name: Reducer(reviewer_reports, child_reports, review_document)
+            for name in ("review_aggregate", "review_validate")}
 
 
 def check_parallel_teams(org: OrgSpec, resolved: Resolved) -> None:
@@ -64,7 +65,8 @@ class _State(MessagesState):
     reports: Annotated[list[dict[str, Any]], _collect]
 
 
-def build_parallel_team(team: TeamSpec, members: list[tuple[Runnable, bool]], runtime: Runtime) -> StateGraph:
+def build_parallel_team(team: TeamSpec, members: list[tuple[Runnable, bool]], runtime: Runtime, *,
+                        emit_counts: bool = True) -> StateGraph:
     """컴파일 전 그래프를 돌려준다. members 는 (실행 객체, 하위 팀 여부) 목록이다."""
     reducer = REDUCERS[str(team.reducer)]
     dispatch, join = f"{team.name}_dispatch", f"{team.name}_join"
@@ -87,7 +89,8 @@ def build_parallel_team(team: TeamSpec, members: list[tuple[Runnable, bool]], ru
     def combine(state: _State) -> dict:
         document = reducer.combine(state["reports"])
         summary = json.loads(document)
-        runtime.events.add("review_counts", kept=len(summary["issues"]), dropped=summary["dropped"])
+        if emit_counts:
+            runtime.events.add("review_counts", kept=len(summary["issues"]), dropped=summary["dropped"])
         runtime.events.add(
             "report", team=team.name, status="done" if summary["complete"] else "partial",
             summary=f"{len(summary['reports'])} reviews, {len(summary['issues'])} issues kept, "

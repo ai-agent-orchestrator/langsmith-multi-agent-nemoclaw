@@ -15,6 +15,7 @@ from typing import Any
 
 from langchain_core.tools import BaseTool, tool
 
+from .execution_scope import memoized_write
 from .tool_mapping import MAX_FILE_BYTES, MAX_OUTPUT_CHARS, _codes, _open, _parts, _read_text, _Refused
 from ..specs import SideEffect, ToolSpec
 
@@ -103,6 +104,7 @@ def _atomic(path: str, data: bytes) -> None:
 
 @tool
 @_codes
+@memoized_write
 def fs_write(path: str, content: str) -> dict[str, Any]:
     """Atomically write bounded UTF-8 text inside an existing workspace directory."""
     data = _content(content)
@@ -114,6 +116,7 @@ def fs_write(path: str, content: str) -> dict[str, Any]:
 
 @tool
 @_codes
+@memoized_write
 def fs_edit(path: str, old: str, new: str, replace_all: bool = False) -> dict[str, Any]:
     """Atomically replace one exact text match, or all matches when explicitly requested."""
     before = _read_text(_parts(path))

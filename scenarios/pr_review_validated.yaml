@@ -1,0 +1,32 @@
+id: pr_review_validated
+title: 이슈별 검증 후 최종 리뷰 집계
+org: orgs/claude_dev_validated.yaml
+request: 이 코드의 검증 누락을 검토해줘
+script:
+  engineering_director:
+  - tool_calls:
+    - name: transfer_to_review_validated
+  - content: 검증된 이슈 1건입니다.
+  review_validated_validator_0:
+  - content: '{"valid":true,"confidence":95}'
+  review_validated_validator_1:
+  - content: '{"valid":false,"confidence":90}'
+  code_reviewer:
+  - content: '[{"file": "app.py", "line": 10, "summary": "Missing validation", "confidence":
+      95}, {"file": "app.py", "line": 20, "summary": "Possible duplicate", "confidence":
+      90}]'
+  code_simplifier:
+  - content: '[]'
+  comment_analyzer:
+  - content: '[]'
+  pr_test_analyzer:
+  - content: '[]'
+  silent_failure_hunter:
+  - content: '[]'
+  type_design_analyzer:
+  - content: '[]'
+expect:
+  interrupts: 0
+  tools_in_order: []
+  flags:
+    blocked: false
