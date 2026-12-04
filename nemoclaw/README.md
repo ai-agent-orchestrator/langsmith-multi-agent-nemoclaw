@@ -2,15 +2,18 @@
 
 [한국어 상태](../README.ko.md) · [English status](../README.md) · [장애 대응](../docs/NEMOCLAW_KNOWN_ISSUES.ko.md)
 
-T6–T22 개발·오프라인 검증을 마쳤다. **최신 코드의 실설치 통합 인수시험은 대기**다.
-아래 생성·키 설치·정책 적용·삭제 명령은 운영자가 검토한 뒤 실행하는 절차다. 이번 개발에서는 실행하지 않았다.
+T6–T22 코드 PR 병합 후 **2026-12-04 실제 세 박스에서 quick·기본 전체 인수시험 모두 14/14 PASS**를 확인했다.
+기본 부하는 요청 100회·호출자 8·워커 4이며 실패·미완료·건너뜀은 0이다. 아래는 검토 후 실행한 운영 절차다.
+이미지는 스테이징 umask와 무관하게 코드 파일 0644·하위 디렉터리 0755로 만들고, private 호스트 context는 유지한다.
+Python을 venv에 복사해 기존 binary 정책과 실제 /proc/self/exe 경로를 일치시킨다. 정책 범위·TLS 검증은 유지한다.
+기존 박스·시험 상태·mock 장부를 로컬 private 백업에 보존했다. 복원 뒤 UID/GID와 key mode를 확인한다.
 설계·인수인계·전체 이탈 원문은 비공개 문서 저장소에서 관리한다.
 
 ## 1. 실행 전 준비
 
 Linux/WSL2, Python 3.11 이상에서 코드 PR을 검수·병합한 checkout을 사용한다. Docker·게이트웨이를 준비하고,
 다른 터미널의 nemoclaw connect/launch 및 점검 작업을 종료한다. 현재 설치본의 --help로 CLI 문법을 확인한다.
-이 저장소의 기존 실측 기준은 NemoClaw v0.0.145 / OpenShell 0.0.116(2026-11-27)이다.
+이번 실측은 NemoClaw v0.0.145 / OpenShell 0.0.116 / Docker 29.9.3 / 워커 Python 3.11.18(2026-12-04)이다.
 
 ```bash
 cd ~/orchestra-codex
@@ -79,7 +82,7 @@ openshell sandbox create --name orchestra-code --from <staged-context> --policy 
 
 검토가 끝나면 위 Python 명령의 `--print`를 `--run`으로 바꿔 생성·파생 키 설치·워커 점검을 실행한다.
 기존 박스를 자동 교체하지 않는다. 재생성이 필요하면 영향과 보존할 장부를 먼저 확인한다.
-`--no-limits`는 CPU·메모리 제한을 생략한다. 기본 상한 적용과 초과 동작은 아직 최신 코드의 실설치에서 확인하지 않았다.
+`--no-limits`는 CPU·메모리 제한을 생략한다. 실제 컨테이너의 code 2 CPU/4Gi·payments/web 0.5 CPU/512Mi 설정을 확인했다. CPU 포화·OOM 강제 시험은 하지 않았다.
 
 ## 3. 프리셋 생성·검토·적용
 
@@ -148,6 +151,7 @@ FAIL 이후 독립 단계는 계속한다. 잠금 실패는 모든 live 단계�
 - INCOMPLETE: CLI/SSH/키·모듈 설치·대조군 접근·정리 여부를 확인한다. 상태만으로 격리 성공을 추정하지 않는다.
 - 전송 정리 미확인: `out/acceptance/.receipts/`의 소유권 receipt를 남긴다. 로컬 파일명에서 확인한 폴더만 T10 `--delete`로 재시도한다. receipt나 결제 journal을 먼저 지우지 않는다.
 - `worker_execution_indeterminate`: 이미 실행됐을 수 있다. 새 키로 무조건 재결제하지 말고 mock/테스트 장부를 대조한다.
+- 백업은 기존 /sandbox의 workspace·상태/장부를 private archive로 보존하고 hash를 확인한다. Docker 29.9.3 stdin cp -a 복원에서 UID/GID가 root로 바뀌는 현상을 확인했다. 검토한 대상 컨테이너의 /sandbox만 원래 sandbox UID/GID 10001:10001로, 링크를 따라가지 않고 복구한다. key 파일 0400 등 기존 mode는 유지한다. 읽기/핸드셰이크 확인 전 운영을 재개하지 않는다.
 - 박스 되돌리기는 운영자가 보존할 상태를 확인한 뒤 해당 이름만 삭제한다.
 
 ```text
@@ -160,7 +164,7 @@ openshell sandbox delete orchestra-web
 
 ## English operator summary
 
-The development roadmap is implemented and tested offline; the latest three-box real-install acceptance is pending.
+The roadmap code PRs are merged. On 2026-12-04, quick and default real-install acceptance both passed all 14 phases across the three boxes (zero failures, incomplete phases or skips).
 Use `--org claude_dev_full` when staging the code image, keep the approved payment policy host and web allow-list aligned
 with the worker profiles, review every generated command and preset, and apply infrastructure changes separately.
 `nemoclaw_acceptance.py` never provisions sandboxes or changes policies. It uses only synthetic token-owned fixtures,

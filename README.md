@@ -100,23 +100,22 @@ Real install · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · 
 
 ## Status
 
-Development T6–T22 is implemented and tested offline. The latest three-box real-install acceptance is pending.
+T6–T22 code PRs are merged. **On 2026-12-04, all three installed boxes passed both quick and default acceptance: 14/14 PASS**, with no failures, incomplete phases or skips. [Live deployment fixes, PR #43](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/pull/43).
 There are **15 deterministic scenarios**, exercised with the shared graph and both agent backends.
 [Operator runbook: previews, presets, keys, acceptance, rollback](nemoclaw/README.md).
 
 | Area | Offline | Real install / remaining evidence |
 |---|---|---|
 | Hierarchy, five filter stages, approval binding, mock payment, 15 scenarios | ✅ offline | ⬜ real model not called |
-| Legacy code worker: handshake, fs_list/path refusal, timeout reply, 12 isolation checks | ✅ offline | ✅ historical 2026-11-27 only; ⬜ latest image |
-| Workspace transfer, atomic write/edit, bounded shell, guardrail/hookify, startup drift check | ✅ offline | ⬜ latest real install not run |
-| Payment approval proofs, durable mock capture/replay, refusal checks | ✅ offline | ⬜ payment sandbox not run; no live PG |
-| Separate HTTPS web worker, redirects/TLS/response caps, egress refusal isolation | ✅ offline | ⬜ web sandbox not run |
+| Legacy code worker: handshake, fs_list/path refusal, timeout reply, 12 isolation checks | ✅ offline | ✅ latest images, handshake, path/deadline and isolation measured 2026-12-04 |
+| Workspace transfer, atomic write/edit, bounded shell, guardrail/hookify, startup drift check | ✅ offline | ✅ transfer/write/edit/shell/drift measured; guardrail pattern cases verified offline |
+| Payment approval proofs, durable mock capture/replay, refusal checks | ✅ offline | ✅ signed approval, one mock capture, replay/unauthorized/expiry refusal; no live PG |
+| Separate HTTPS web worker, redirects/TLS/response caps, egress refusal isolation | ✅ offline | ✅ allowed HTTPS read, outside URL/PG refusal and isolation measured; redirect/cap edges tested offline |
 | Seven-stage feature workflow, platform skill reads, validated review | ✅ offline | ⬜ real LLM not called |
 | Ephemeral TODO, optional LSP/CLI, opt-in output style | ✅ offline with fake executables | ⬜ latest worker/model integration |
 | LangSmith 24 features, masking and trace reason codes | ✅ offline | ⬜ real server |
-| Default CPU/memory limits, load/restart, DNS and neighbour checks | ✅ offline | ⬜ enforcement/measurements on latest install |
-| Locked acceptance suite: transfer, EXEC, mock payments, web, cleanup and fixed reports | ✅ offline | ⬜ latest three-box ACCEPTANCE=PASS |
+| Default CPU/memory limits, load/restart, DNS and neighbour checks | ✅ offline | ✅ container limit settings, load/recovery and DNS; CPU saturation/OOM and explicit neighbours remain separate |
+| Locked acceptance suite: transfer, EXEC, mock payments, web, cleanup and fixed reports | ✅ offline | ✅ quick and default each 14/14 PASS; private reports and fixture cleanup verified |
 
 Acceptance does not provision sandboxes or change policy. It writes only its own synthetic fixtures and private reports.
-Missing prerequisites, unavailable controls and required SKIP remain INCOMPLETE. The old isolation result above is historical;
-it does not certify the latest three-box deployment. Real model calls, live payments and external decision-service integration remain outside this development scope.
+Missing prerequisites, unavailable controls and required SKIP remain INCOMPLETE. The twelve numbered isolation rows preserve the historical 2026-11-27 measurements; current three-box evidence comes from the 2026-12-04 acceptance runs. Real model calls, live payments and external decision-service integration remain outside this development scope.
