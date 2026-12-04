@@ -203,7 +203,9 @@ def main() -> int:
         org = load_org(ROOT / "orgs/claude_dev.yaml")
         resolved = resolve(org, build_packs(org.domains, {}))
         grants = {agent.name: set(agent.tools) for agent in resolved.org.agents.values()}
-        runner = make_runner([spec for _, spec in resolved.tools.values()], grants, security_mode="closed")
+        # This probe only exercises the explorer's read grants, not newly registered execution tools.
+        runner = make_runner([spec for name, (_, spec) in resolved.tools.items()
+                              if name in grants.get("code_explorer", set())], grants, security_mode="closed")
         # Check policy and signing prerequisites before making any fixtures.
         if runner.authority is None or runner.transport is None or not runner.status(BOX)["ok"]:
             print("REASON=runner_not_ready")

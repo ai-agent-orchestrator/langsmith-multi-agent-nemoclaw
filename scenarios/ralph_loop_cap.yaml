@@ -1,0 +1,45 @@
+id: ralph_loop_cap
+title: 설계 검토가 거절되면 3회에서 반복 중단
+org: orgs/claude_dev.yaml
+request: 결제 재시도 기능을 설계해줘
+script:
+  engineering_director:
+  - tool_calls:
+    - name: transfer_to_feature_lead
+  - content: 3회 검토 후 중단했습니다. 설계 보완이 필요합니다.
+  feature_lead:
+  - tool_calls:
+    - name: transfer_to_feature_architect
+  - tool_calls:
+    - name: transfer_to_feature_reviewer
+  - content: 설계 검토가 거절되어 보완이 필요합니다.
+  - tool_calls:
+    - name: transfer_to_feature_architect
+  - tool_calls:
+    - name: transfer_to_feature_reviewer
+  - content: 설계 검토가 거절되어 보완이 필요합니다.
+  - tool_calls:
+    - name: transfer_to_feature_architect
+  - tool_calls:
+    - name: transfer_to_feature_reviewer
+  - content: 설계 검토가 거절되어 보완이 필요합니다.
+  feature_architect:
+  - content: '설계안 1: 재시도 횟수와 간격을 제한한다.'
+  - content: '설계안 2: 재시도 횟수와 간격을 제한한다.'
+  - content: '설계안 3: 재시도 횟수와 간격을 제한한다.'
+  feature_reviewer:
+  - content: '{"verdict":"reject","reasons":["중복 결제 방지 설계를 보완한다"]}'
+  - content: '{"verdict":"reject","reasons":["중복 결제 방지 설계를 보완한다"]}'
+  - content: '{"verdict":"reject","reasons":["중복 결제 방지 설계를 보완한다"]}'
+expect:
+  agents_in_order:
+  - engineering_director
+  - feature_lead
+  - feature_architect
+  - feature_reviewer
+  flags:
+    blocked: false
+  loop:
+    team: feature_lead
+    iterations: 3
+    stop_reason: max_iterations

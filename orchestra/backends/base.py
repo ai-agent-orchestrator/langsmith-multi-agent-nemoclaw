@@ -26,6 +26,11 @@ def model_messages(filters: FilterChain, messages: list, agent: str) -> Any:
     ))
     if result.action != Action.ALLOW:
         raise ModelBlocked("pre_model policy blocked model invocation")
+    warnings = filters.take_warnings(str(config.get("configurable", {}).get("thread_id")))
+    if warnings:
+        from langchain_core.messages import SystemMessage
+
+        return [SystemMessage(content="Repository tool policy warnings:\n" + "\n".join(warnings)), *result.payload]
     return result.payload
 
 

@@ -22,6 +22,7 @@ RUN python -m venv /opt/orchestra/venv \
         ORCHESTRA_WORKER_ORG=/opt/orchestra/orgs/claude_dev.yaml \
         ORCHESTRA_WORKER_JOURNAL=/sandbox/state/worker.sqlite \
         ORCHESTRA_WORKER_CAPABILITY_KEY_FILE=/sandbox/state/capability.key \
+        ORCHESTRA_WORKER_APPROVAL_KEY_FILE=/sandbox/state/approval.key \
         ORCHESTRA_WORKSPACE=/sandbox/workspace \
         NEMOCLAW_DISABLE_TELEMETRY=1 \
         LANGSMITH_TRACING=false \
@@ -42,6 +43,7 @@ ENV ORCHESTRA_SECURITY_MODE=closed \
     ORCHESTRA_WORKER_ORG=/opt/orchestra/orgs/claude_dev.yaml \
     ORCHESTRA_WORKER_JOURNAL=/sandbox/state/worker.sqlite \
     ORCHESTRA_WORKER_CAPABILITY_KEY_FILE=/sandbox/state/capability.key \
+    ORCHESTRA_WORKER_APPROVAL_KEY_FILE=/sandbox/state/approval.key \
     ORCHESTRA_WORKSPACE=/sandbox/workspace \
     NEMOCLAW_DISABLE_TELEMETRY=1 \
     LANGSMITH_TRACING=false

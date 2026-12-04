@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import fnmatch
+from collections import OrderedDict
+from threading import Lock
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, cast
 
@@ -61,6 +63,8 @@ class FilterChain:
                  security_control: Optional[SecurityControl] = None):
         self.entries = sorted(((s, f) for s, f in entries if s.enabled), key=lambda e: e[0].order)
         self.events = events
+        self._warnings: OrderedDict[str, list[str]] = OrderedDict()
+        self._warning_lock = Lock()
         self.security_control = security_control
 
     def names(self) -> list[str]:
@@ -68,6 +72,20 @@ class FilterChain:
 
     def with_events(self, events: EventLog) -> "FilterChain":
         return FilterChain(list(self.entries), events, self.security_control)
+
+    def take_warnings(self, thread: str) -> list[str]:
+        """Consume bounded rule warnings only for the next model call in this thread."""
+        with self._warning_lock:
+            return self._warnings.pop(thread, [])
+
+    def _warn(self, thread: str, message: str) -> None:
+        with self._warning_lock:
+            values = self._warnings.setdefault(thread, [])
+            if len(values) < 5:
+                values.append(message[:2000])
+            self._warnings.move_to_end(thread)
+            while len(self._warnings) > 128:
+                self._warnings.popitem(last=False)
 
     def run(self, ctx: FilterContext, *, dedupe: Optional[str] = None) -> ChainResult:
         """단계에 해당하는 필터를 실행하고, 도구 결과를 팀 차단기에 반영한다."""
@@ -102,6 +120,8 @@ class FilterChain:
                 d = flt(ctx)
             except Exception as e:  # noqa: BLE001 - fail closed
                 d = FilterDecision.block(f"filter_error:{spec.name}:{type(e).__name__}")
+            if d.action == Action.ALLOW and d.reason and spec.name.startswith("hookify:"):
+                self._warn(str(ctx.state.get("thread_id")), d.reason)
             if d.feedback:
                 res.feedback.update(d.feedback)
                 if self.events:
@@ -136,6 +156,9 @@ class FilterChain:
 def build_chain(specs: list[FilterSpec], impls: dict[str, Callable[..., Filter]],
                 events: Optional[EventLog] = None) -> FilterChain:
     """FilterSpec 목록과 구현 팩토리(name -> factory(**params))로 체인 생성. 같은 name 이면 뒤쪽이 덮어쓴다."""
+    from .builtin.hookify_config import expand_hookify
+
+    specs, impls = expand_hookify(specs, impls)
     by_name: dict[str, FilterSpec] = {}
     for s in specs:
         by_name[s.name] = s

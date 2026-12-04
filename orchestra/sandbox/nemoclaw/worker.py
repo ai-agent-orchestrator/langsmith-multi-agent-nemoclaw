@@ -15,11 +15,13 @@ from typing import Any, BinaryIO, cast, Iterator
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...security.fetch_error import WebFetchError
 from ...filters.base import Action, FilterContext, Stage
 from ...filters.chain import FilterChain
 from ...specs import SideEffect, ToolSpec
 from ...taint import instruction_in
 from ...security.capability import CapabilityAuthority
+from ...security.approval_proof import ApprovalAuthority, ApprovalProof, args_digest, bind_approval
 from ...security.control import SecurityControl
 from ...observability.masking import mask_any
 from ...observability.distributed import parent_scope
@@ -53,6 +55,7 @@ class WorkerRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=256)
     agent: str | None = None
     capability_token: str | None = Field(default=None, repr=False)
+    approval_proof: dict[str, Any] | None = Field(default=None, repr=False)
 
 
 class Worker:
@@ -61,7 +64,7 @@ class Worker:
     def __init__(self, sandbox: str, tools: dict[str, tuple[BaseTool, ToolSpec]], chain: FilterChain, *,
                  journal: Path, grants: dict[str, set[str]], security_mode: str = "closed",
                  authority: CapabilityAuthority | None = None, observation_client: Any = None,
-                 hard_exit_after_s: float | None = None) -> None:
+                 hard_exit_after_s: float | None = None, approval_authority: ApprovalAuthority | None = None) -> None:
         if SANDBOX_NAME_RE.fullmatch(sandbox) is None:
             raise ValueError("invalid sandbox name")
         self.sandbox, self.tools, self.chain = sandbox, tools, chain
@@ -69,6 +72,7 @@ class Worker:
         self.journal = journal
         self.authority = authority
         self.observation_client = observation_client
+        self.approval_authority = approval_authority
         # None keeps the process alive, as an in-process caller needs; the sandbox entry point sets it.
         self.hard_exit_after_s = hard_exit_after_s
         self.chain.security_control = SecurityControl()
@@ -78,6 +82,7 @@ class Worker:
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
         with closing(sqlite3.connect(str(self.journal), timeout=5)) as db, db:
+            db.execute("PRAGMA synchronous=FULL")
             yield db
 
     def handle(self, payload: str) -> str:
@@ -106,18 +111,41 @@ class Worker:
             return ExecResult(ok=False, error="worker_sandbox_mismatch")
         # A host assertion is not an approval. Distributed payment requires an
         # independently verifiable authorization and provider-side atomic ledger.
+        proof: ApprovalProof | None = None
         if spec.side_effect == SideEffect.COMMIT:
-            return ExecResult(ok=False, error="worker_commit_authorization_unavailable")
+            if self.sandbox != "orchestra-payments" or self.approval_authority is None or req.approval_proof is None:
+                return ExecResult(ok=False, error="worker_commit_authorization_unavailable")
+            proof, error = self.approval_authority.verify(req.approval_proof, tool=req.tool, args=req.args, sandbox=self.sandbox)
+            if error:
+                return ExecResult(ok=False, error=error)
+            assert proof is not None
+            req.idempotency_key = proof.key
         if not math.isfinite(spec.timeout_s) or spec.timeout_s <= 0:
             return ExecResult(ok=False, error="worker_invalid_timeout")
         schema = cast(Any, tool.get_input_schema())
         args = schema.model_validate(req.args).model_dump()
+        approved_arguments = args_digest(args)
+        if proof is not None:
+            # Replays are reads of a prior outcome: verify capability, proof and kill switch first,
+            # then return before the business state machine rejects an already captured intent.
+            if self.chain.security_control is not None and self.chain.security_control.guard(req.agent or ""):
+                return ExecResult(ok=False, error="worker_pre_tool_blocked")
+            replay_digest = hashlib.sha256(json.dumps({"sandbox": req.sandbox, "tool": req.tool, "agent": req.agent,
+                                                       "args": args}, sort_keys=True, allow_nan=False).encode()).hexdigest()
+            replay_key = hashlib.sha256((req.sandbox + "\0" + proof.key).encode()).hexdigest()
+            with self._db() as db:
+                row = db.execute("SELECT digest, result FROM executions WHERE key=?", (replay_key,)).fetchone()
+            if row:
+                if row[0] != replay_digest:
+                    return ExecResult(ok=False, error="worker_idempotency_conflict")
+                return ExecResult.model_validate_json(row[1]) if row[1] else ExecResult(ok=False, error="worker_execution_indeterminate")
         checking = time.monotonic()
         try:
             with tool_deadline(PRE_TOOL_LIMIT_S, hard_exit_after_s=self.hard_exit_after_s):
                 pre = self.chain.run(FilterContext(Stage.PRE_TOOL, args, agent=req.agent, tool=spec.name,
                                                    tool_spec=spec, security_mode=self.security_mode,
-                                                   sandbox_mode="nemoclaw"))
+                                                   sandbox_mode="nemoclaw",
+                                                   state={"approval_granted": proof is not None}))
                 tainted = bool(instruction_in(pre.payload))
         except ToolDeadlineExceeded:
             return ExecResult(ok=False, error="worker_timeout")
@@ -129,6 +157,8 @@ class Worker:
         if tainted:
             return ExecResult(ok=False, error="worker_taint_blocked")
         args = schema.model_validate(pre.payload).model_dump()
+        if proof is not None and args_digest(args) != approved_arguments:
+            return ExecResult(ok=False, error="approval_proof_mismatch")
         if spec.side_effect != SideEffect.READ and not req.idempotency_key:
             return ExecResult(ok=False, error="worker_idempotency_required")
         digest = hashlib.sha256(json.dumps({"sandbox": req.sandbox, "tool": req.tool, "agent": req.agent,
@@ -149,8 +179,8 @@ class Worker:
         try:
             scope = parent_scope(req.trace_headers, mode=self.security_mode, client=self.observation_client) if (
                 self.observation_client is not None) else tracing_scope("closed", None, enabled=False)
-            with tool_deadline(limit, hard_exit_after_s=self.hard_exit_after_s), scope:
-                output = tool.invoke(args)
+            with tool_deadline(limit, hard_exit_after_s=self.hard_exit_after_s), scope, bind_approval(proof, req.args):
+                output = tool.invoke({**args, **({"idempotency_key": proof.key} if proof else {})})
             if instruction_in(output):
                 result = ExecResult(ok=False, error="worker_taint_blocked")
             else:
@@ -169,7 +199,11 @@ class Worker:
         except ToolDeadlineExceeded:
             result = ExecResult(ok=False, error="worker_timeout")
         except Exception as error:
-            if proxy_refused(error):
+            if isinstance(error, ValueError) and str(error) == "approval_proof_mismatch":
+                result = ExecResult(ok=False, error="approval_proof_mismatch")
+            elif isinstance(error, WebFetchError):
+                result = ExecResult(ok=False, error=error.code)
+            elif proxy_refused(error):
                 # The exception does not name the host reliably, so report what the tool declared.
                 result = ExecResult(ok=False, error="egress_denied",
                                     egress_denied=[rule.hostport for rule in spec.egress] or ["undeclared"])
@@ -233,9 +267,13 @@ def main(argv: list[str] | None = None) -> int:
         resolved = resolve(org, build_packs(org.domains, {}))
         grants = {agent.name: set(agent.tools) for agent in resolved.org.agents.values()}
         authority = CapabilityAuthority(Path(os.environ["ORCHESTRA_WORKER_CAPABILITY_KEY_FILE"]).read_bytes(), grants)
+        approval_authority = None
+        if sandbox == "orchestra-payments" and os.environ.get("ORCHESTRA_WORKER_APPROVAL_KEY_FILE"):
+            approval_authority = ApprovalAuthority(Path(os.environ["ORCHESTRA_WORKER_APPROVAL_KEY_FILE"]).read_bytes())
         worker = Worker(sandbox, resolved.tools, build_chain(resolved.filter_specs, resolved.filter_impls),
                         journal=Path(os.environ["ORCHESTRA_WORKER_JOURNAL"]),
-                        grants=grants, authority=authority, hard_exit_after_s=HARD_EXIT_GRACE_S)
+                        grants=grants, authority=authority, hard_exit_after_s=HARD_EXIT_GRACE_S,
+                        approval_authority=approval_authority)
         if streams is not None:
             return serve(worker, *streams)
         raw = sys.stdin.buffer.read(MAX_BYTES + 1)

@@ -200,11 +200,12 @@ class SQLiteLedgerStore(MemoryLedgerStore):
 
     persistent = True
 
-    def __init__(self, path: str | Path, *, event_hook: Callable[[dict], None] | None = None):
-        secret = os.environ.get("ORCHESTRA_LEDGER_HMAC_KEY", "")
-        if len(secret.encode()) < 32:
+    def __init__(self, path: str | Path, *, event_hook: Callable[[dict], None] | None = None,
+                 key: bytes | None = None):
+        secret = key if key is not None else os.environ.get("ORCHESTRA_LEDGER_HMAC_KEY", "").encode()
+        if not isinstance(secret, bytes) or len(secret) < 32:
             raise LedgerConfigurationError("SQLite ledger requires a HMAC key of at least 32 bytes")
-        self._key = secret.encode()
+        self._key = secret
         self.key_id = os.environ.get("ORCHESTRA_LEDGER_KEY_ID") or self.token("key-id", "v1")[:16]
         if not self.key_id.isascii() or not self.key_id.replace("-", "").replace("_", "").isalnum() or len(self.key_id) > 64:
             raise LedgerConfigurationError("invalid ledger key ID")

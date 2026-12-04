@@ -13,6 +13,8 @@ from uuid import uuid4
 
 def _digest(request: dict[str, Any]) -> str:
     selected = {key: value for key, value in request.items() if key != "capability_token"}
+    if selected.get("approval_proof") is None:
+        selected.pop("approval_proof", None)
     return hashlib.sha256(json.dumps(selected, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
 

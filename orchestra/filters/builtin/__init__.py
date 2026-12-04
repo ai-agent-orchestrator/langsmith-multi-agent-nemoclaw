@@ -5,6 +5,8 @@ from typing import Callable
 
 from ..base import Filter
 from .budget import budget
+from .code_guardrail import CodeGuardrail
+from ...modules.guardrail_adapter import GuardrailFilter
 from .pii_mask import pii_mask
 from .request_gate import request_gate
 from .side_effect_policy import side_effect_policy
@@ -14,4 +16,6 @@ BUILTIN_FILTERS: dict[str, Callable[..., Filter]] = {
     "pii_mask": pii_mask,
     "side_effect_policy": side_effect_policy,
     "budget": budget,
+    "guardrail": GuardrailFilter,
+    "code_guardrail": CodeGuardrail,
 }

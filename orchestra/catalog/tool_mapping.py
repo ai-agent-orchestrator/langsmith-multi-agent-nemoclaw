@@ -34,7 +34,8 @@ MAX_LINE_CHARS = 300
 MAX_SEARCH_BYTES = 20_000_000
 SEARCH_BUDGET_S = 10.0
 
-CLAUDE_TOOLS = {"Read": "fs_read", "LS": "fs_list", "Glob": "fs_glob", "Grep": "fs_grep"}
+CLAUDE_TOOLS = {"Read": "fs_read", "LS": "fs_list", "Glob": "fs_glob", "Grep": "fs_grep",
+                "Write": "fs_write", "Edit": "fs_edit", "MultiEdit": "fs_edit", "Bash": "shell_run"}
 
 _DENIED_NAMES = frozenset({".git", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ecdsa",
                            "id_ed25519", "credentials", "credentials.json"})
@@ -51,7 +52,14 @@ def map_claude_tools(names: Iterable[str]) -> tuple[list[str], list[str]]:
     mapped: list[str] = []
     dropped: list[str] = []
     for name in names:
-        if name in CLAUDE_TOOLS:
+        if name == "WebFetch":
+            from .web_tools import web_tools
+
+            if web_tools():
+                mapped.append("web_fetch")
+            else:
+                dropped.append(name)
+        elif name in CLAUDE_TOOLS:
             mapped.append(CLAUDE_TOOLS[name])
         else:
             dropped.append(name)
@@ -300,3 +308,10 @@ def workspace_tools(sandbox_name: str) -> dict[str, tuple[BaseTool, ToolSpec]]:
     tools: tuple[BaseTool, ...] = (fs_read, fs_list, fs_glob, fs_grep)
     return {t.name: (t, ToolSpec(name=t.name, side_effect=SideEffect.READ, sensitivity="internal",
                                  sandbox="required", sandbox_name=sandbox_name)) for t in tools}
+
+
+def execution_tools(sandbox_name: str = "orchestra-code") -> dict[str, tuple[BaseTool, ToolSpec]]:
+    """Opt-in execution tools; the existing workspace_tools factory remains read-only."""
+    from .execution_tools import execution_tools as build
+
+    return build(sandbox_name)

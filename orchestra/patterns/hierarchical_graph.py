@@ -24,6 +24,7 @@ from ..registry import Resolved, build_packs, resolve
 from ..runtime import Runtime
 from ..specs import AgentSpec, OrgSpec, TeamSpec
 from .hierarchical_tools import make_escalate, make_handoff, make_report
+from .loop_team import build_loop_team, check_loop_teams
 from .parallel_team import build_parallel_team, check_parallel_teams
 
 
@@ -114,9 +115,11 @@ def build_hierarchical_app(
     packs = build_packs(org.domains, services)
     res = resolve(org, packs)
     declared = res.org
+    check_loop_teams(declared, res)
     org = assert_valid(normalize_fanout(declared))
     res.org = org
     check_parallel_teams(org, res)
+    check_loop_teams(org, res)
 
     chain = build_chain(res.filter_specs, res.filter_impls, rt.events)
     rt.security_control.teams.update(_circuit_teams(declared, org))
@@ -157,7 +160,10 @@ def build_hierarchical_app(
         for m in t.members:
             if m in org.agents and org.agents[m].handoff_to:
                 _detach_to_supervisor(sup, org.agents[m].name, t.name)
-        return sup.compile(checkpointer=saver, name=t.name)
+        inner = sup.compile(checkpointer=saver, name=t.name)
+        if t.loop is not None:
+            return build_loop_team(t, inner, org.agents[t.loop.judge].name, rt).compile(name=t.name)
+        return inner
 
     def build(name: str, is_root: bool = False) -> Runnable:
         if name in built:

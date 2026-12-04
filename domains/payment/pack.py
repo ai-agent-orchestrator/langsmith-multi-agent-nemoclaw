@@ -15,6 +15,7 @@ from orchestra.specs import AgentSpec, EgressRule, FilterSpec, SideEffect, TeamS
 from .filters import amount_limit, hold_expiry, idempotency, state_transition, _amount
 from .ledger import MockPaymentProvider
 from .tools import make_tools
+from .providers import worker_provider
 
 SANDBOX = "orchestra-payments"
 PLACEHOLDER_HOST = "payments.example.invalid"   # 실제 값은 PAYMENT_PROVIDER_HOST (policy 생성 시 필수)
@@ -44,7 +45,11 @@ class PaymentPack:
 
     def __init__(self, services: dict[str, Any]):
         holds = get_store(services)
-        self.provider: MockPaymentProvider = services.setdefault("payments", MockPaymentProvider(holds, store=services.get("ledger_store")))
+        if "payments" not in services:
+            services["payments"] = (worker_provider(holds)
+                                    if os.environ.get("ORCHESTRA_WORKER_SANDBOX") == SANDBOX
+                                    else MockPaymentProvider(holds, store=services.get("ledger_store")))
+        self.provider: MockPaymentProvider = services["payments"]
         store = services.get("ledger_store")
         if store is not None and store.persistent and (type(self.provider) is not MockPaymentProvider or self.provider.store is not store):
             raise LedgerConfigurationError("persistent payment provider must share the runtime transaction store")
