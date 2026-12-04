@@ -1,5 +1,7 @@
 # NemoClaw 워커 운영 절차
 
+> 실행 코드 위치가 [비공개 통합 저장소](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime)로 이동했다. 아래 명령은 그 저장소의 nemoclaw-runtime 디렉터리에서 실행한다.
+
 [한국어 상태](../README.ko.md) · [English status](../README.md) · [장애 대응](../docs/NEMOCLAW_KNOWN_ISSUES.ko.md)
 
 T6–T22 코드 PR 병합 후 **2026-12-04 실제 세 박스에서 quick·기본 전체 인수시험 모두 14/14 PASS**를 확인했다.
@@ -16,7 +18,7 @@ Linux/WSL2, Python 3.11 이상에서 코드 PR을 검수·병합한 checkout을 
 이번 실측은 NemoClaw v0.0.145 / OpenShell 0.0.116 / Docker 29.9.3 / 워커 Python 3.11.18(2026-12-04)이다.
 
 ```bash
-cd ~/orchestra-codex
+cd ~/ai-security-architecture-codex/nemoclaw-runtime
 . .venv/bin/activate
 export PYTHONDONTWRITEBYTECODE=1
 export ORCHESTRA_SECURITY_MODE=closed

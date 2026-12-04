@@ -1,5 +1,7 @@
 # 이 저장소를 여는 Claude 에게
 
+> 현재 범위: 공개 문서 main / langsmith-evaluation 전용 브랜치. 보안 실행 코드는 ai-security-architecture/nemoclaw-runtime에 있다. 기존 T6–T22 개발 지시는 현재 작업을 새로 시작하라는 지시가 아니다.
+
 ## Git 작업은 자동 (대표 지시, 2026-11-27)
 
 - **개발안(설계 문서)·README** 를 쓰거나 바꾸면 git 에 올려 **merge 까지** 한다.

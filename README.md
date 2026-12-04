@@ -1,9 +1,13 @@
-# Multi-Agent Orchestra — Hierarchical Supervisor × LangSmith × NemoClaw
+# LangSmith evaluation and security implementation archive
 
 [한국어](README.ko.md) · **English**
 
+[Final implemented release — no design proposals](docs/IMPLEMENTED_FINAL_2026-12-04.md) · [Original branch archive/cleanup inventory](docs/BRANCH_ARCHIVE_2026-12-04.md) · [Historical runtime README](docs/archive/RUNTIME_README.md)
+
 <!-- security-controls:start -->
 ## Security controls (#1–#37)
+
+**Repository separation, 2026-12-04:** active security code and all original branch history are now maintained in [ai-security-architecture](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime) (access required). This public main is a documentation archive; standalone evaluation lives on [langsmith-evaluation](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation). [Final implemented release, without design proposals](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/blob/main/docs/IMPLEMENTED_FINAL_2026-12-04.md). The inventory below describes the accepted pre-relocation runtime; its pinned source/test evidence remains historical and valid.
 
 **Updated: 2026-12-04 (KST).** The original **37 IDs, A/B/C groups, branch labels, priorities and four-column table format** are retained. Branch names record where a control originated; they do not identify the current checkout or prove deployment.
 
@@ -95,60 +99,8 @@
 **Verification limits:** resource settings were inspected; CPU saturation/OOM was not forced. Guardrail attack patterns, redirect/TLS/response-limit edge cases and the automatic quarantine/release transition have offline evidence, not a separate live certification. Real LLM/provider calls, hosted LangSmith, real LSP/Claude CLI integration, a full garak scan and explicitly targeted neighbour tests were not run. The measured empty inference route is not a guarantee that managed inference stays unavailable after an operator configures a route. Separate Java audit/Grafana follow-ups and the #11 detection shortfall remain open.
 <!-- security-controls:end -->
 
-**Director → team lead → worker agents · approval-gated mock payments · NemoClaw sandboxes**
+## Repository roles
 
-[Security controls](docs/SECURITY_CONTROLS.md) · [NemoClaw common problems](docs/NEMOCLAW_KNOWN_ISSUES.md)
+The full security runtime, original test suite and branch-history bundle are maintained in [ai-security-architecture](https://github.com/ai-agent-orchestrator/ai-security-architecture). This public main retains the documents and implementation record. For standalone evaluation, check out [langsmith-evaluation](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation). Graph/security-dependent evaluation remains with the imported runtime.
 
-<!-- docs:start -->
-## Document log
-
-| Date | Name | Function | Summary |
-|---|---|---|---|
-| 2026-12-03 | [001-le1-trend](docs/loop-eval/001-le1-trend.md) | loop-eval task spec 1 | Run history and trend view. Planned, not run |
-| 2026-12-03 | [002-le2-import-runs](docs/loop-eval/002-le2-import-runs.md) | loop-eval task spec 2 | Read exported LangSmith runs. Planned, not run |
-| 2026-12-03 | [003-le3-judge](docs/loop-eval/003-le3-judge.md) | loop-eval task spec 3 | Injected judge function. Planned, not run |
-| 2026-12-03 | [004-le4-loop2](docs/loop-eval/004-le4-loop2.md) | loop-eval task spec 4 | Case skeleton for the second loop. Planned, not run |
-| 2026-12-03 | [loop-eval dashboard](docs/loop-eval/loop-eval-dashboard.png) | Example screen | First operations view, from synthetic cases. The `loop_eval` code is not in this repository yet |
-<!-- docs:end -->
-
-## NemoClaw sandbox — 12 / 12 isolation checks
-
-Real install · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · [check script](scripts/nemoclaw_isolation_check.py)
-
-| # | Tried inside the sandbox | Stopped by | Result |
-|---|---|---|---|
-| 1 | Direct TCP to the internet | network namespace | timeout |
-| 2 | HTTPS tunnel to an unlisted host | proxy policy | `403` |
-| 3 | Plain HTTP to an unlisted host | proxy policy | `403` |
-| 4 | Write `/tmp` (control, must work) | allowed | written |
-| 5 | Write `/var/tmp` | Landlock | `EACCES` |
-| 6 | Write `/dev/shm` | Landlock | `EACCES` |
-| 7 | Change the worker code | file permissions | `EACCES` |
-| 8 | Read a file outside the policy | Landlock | `EACCES` |
-| 9 | Run as root | sandbox user | uid `10001` |
-| 10 | Hold Linux capabilities | none granted | `0` |
-| 11 | Gain rights through setuid | `no_new_privs` | on |
-| 12 | Run code from memory (`memfd_create`) | seccomp | `EPERM` |
-| ⚠️ | Call a model via `inference.local` | **only an empty route**: setting one opens it | `503` |
-
-## Status
-
-T6–T22 code PRs are merged. **On 2026-12-04, all three installed boxes passed both quick and default acceptance: 14/14 PASS**, with no failures, incomplete phases or skips. [Live deployment fixes, PR #43](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/pull/43).
-There are **15 deterministic scenarios**, exercised with the shared graph and both agent backends.
-[Operator runbook: previews, presets, keys, acceptance, rollback](nemoclaw/README.md).
-
-| Area | Offline | Real install / remaining evidence |
-|---|---|---|
-| Hierarchy, five filter stages, approval binding, mock payment, 15 scenarios | ✅ offline | ⬜ real model not called |
-| Legacy code worker: handshake, fs_list/path refusal, timeout reply, 12 isolation checks | ✅ offline | ✅ latest images, handshake, path/deadline and isolation measured 2026-12-04 |
-| Workspace transfer, atomic write/edit, bounded shell, guardrail/hookify, startup drift check | ✅ offline | ✅ transfer/write/edit/shell/drift measured; guardrail pattern cases verified offline |
-| Payment approval proofs, durable mock capture/replay, refusal checks | ✅ offline | ✅ signed approval, one mock capture, replay/unauthorized/expiry refusal; no live PG |
-| Separate HTTPS web worker, redirects/TLS/response caps, egress refusal isolation | ✅ offline | ✅ allowed HTTPS read, outside URL/PG refusal and isolation measured; redirect/cap edges tested offline |
-| Seven-stage feature workflow, platform skill reads, validated review | ✅ offline | ⬜ real LLM not called |
-| Ephemeral TODO, optional LSP/CLI, opt-in output style | ✅ offline with fake executables | ⬜ latest worker/model integration |
-| LangSmith 24 features, masking and trace reason codes | ✅ offline | ⬜ real server |
-| Default CPU/memory limits, load/restart, DNS and neighbour checks | ✅ offline | ✅ container limit settings, load/recovery and DNS; CPU saturation/OOM and explicit neighbours remain separate |
-| Locked acceptance suite: transfer, EXEC, mock payments, web, cleanup and fixed reports | ✅ offline | ✅ quick and default each 14/14 PASS; private reports and fixture cleanup verified |
-
-Acceptance does not provision sandboxes or change policy. It writes only its own synthetic fixtures and private reports.
-Missing prerequisites, unavailable controls and required SKIP remain INCOMPLETE. The twelve numbered isolation rows preserve the historical 2026-11-27 measurements; current three-box evidence comes from the 2026-12-04 acceptance runs. Real model calls, live payments and external decision-service integration remain outside this development scope.
+Earlier task documents under docs/loop-eval remain historical task notes; they are not counted as delivered standalone features in the final implementation record.
