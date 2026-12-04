@@ -1,5 +1,7 @@
 # Multi-Agent Orchestration Security Controls (NemoClaw line)
 
+**Repository separation, 2026-12-04:** active security code and all original branch history are now maintained in [ai-security-architecture](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime) (access required). This public main is a documentation archive; standalone evaluation lives on [langsmith-evaluation](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation). [Final implemented release, without design proposals](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/blob/main/docs/IMPLEMENTED_FINAL_2026-12-04.md). The inventory below describes the accepted pre-relocation runtime; its pinned source/test evidence remains historical and valid.
+
 **Updated: 2026-12-04 (KST).** The original **37 IDs, A/B/C groups, branch labels, priorities and four-column table format** are retained. Branch names record where a control originated; they do not identify the current checkout or prove deployment.
 
 **Current delivery:** T6–T22 and the real-deployment fixes are merged into main. The latest code baseline passed **1,149 tests with 4 deselected**, static/type/security checks and CI. On 2026-12-04, **orchestra-code, orchestra-payments and orchestra-web passed quick and default real-install acceptance: 14/14 phases each, with zero FAIL/INCOMPLETE/SKIP**. [Merged implementation and measured fixes](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/pull/43).

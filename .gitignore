@@ -1,28 +1,7 @@
-__pycache__/
-*.pyc
 .venv/
-.env
-.env.*
-!.env.example
-*.egg-info/
-build/
-dist/
+__pycache__/
+.pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.pytest_cache/
-out/showcase/
-# Local ledger databases and SQLite sidecars.
-*.db
-*.db-wal
-*.db-shm
-*.db-journal
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm
-*.sqlite3
-*.sqlite3-wal
-*.sqlite3-shm
-
-# Sanitized acceptance reports and private ownership receipts.
-out/acceptance/
-out/workspace-transfer/
+out/
+*.egg-info/

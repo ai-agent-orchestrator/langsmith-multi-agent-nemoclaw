@@ -1,4 +1,0 @@
-{
-  "dependencies": ["."],
-  "graphs": {"orchestra": "orchestra.service:studio_graph"}
-}
