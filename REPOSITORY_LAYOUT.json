@@ -1,5 +1,5 @@
 {
-  "mode": "documentation",
+  "mode": "evaluation",
   "security_source_commit": "e670b3c8890449973a572dfa95b8d83bc7c29a89",
   "security_repository": "https://github.com/ai-agent-orchestrator/ai-security-architecture",
   "security_path": "nemoclaw-runtime",

@@ -1,0 +1,37 @@
+{
+  "source_repository": "https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw",
+  "source_commit": "e670b3c8890449973a572dfa95b8d83bc7c29a89",
+  "source_directory": "orchestra/observability",
+  "unchanged_modules": [
+    "annotation",
+    "client",
+    "feedback",
+    "monitoring",
+    "offline",
+    "online",
+    "otel",
+    "report",
+    "safe",
+    "threads",
+    "distributed"
+  ],
+  "adapted_modules": [
+    "masking",
+    "tracing",
+    "datasets",
+    "evaluators",
+    "evals",
+    "pairwise",
+    "capabilities"
+  ],
+  "runtime_only_functions": "Graph scenarios, payment authorization evaluators, service/filter instrumentation, vendor judge prompts and graph showcase are preserved in ai-security-architecture/nemoclaw-runtime, not imported here.",
+  "adaptations": [
+    "Independent package/import root",
+    "Pure masking rules retained without filter classes",
+    "Tracing contexts only, no runtime/service hooks",
+    "Generic injected judges instead of vendor file loading",
+    "Offline evaluation suppresses ambient SDK tracing",
+    "Hosted comparison requires explicit open client",
+    "Synthetic graph-free local CLI"
+  ]
+}

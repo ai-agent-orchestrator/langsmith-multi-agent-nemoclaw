@@ -1,0 +1,4 @@
+id: synthetic_echo
+request: Synthetic evaluation example
+expect:
+  answer: synthetic
