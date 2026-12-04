@@ -10,9 +10,19 @@
 
 ---
 
+## Additional real-install findings, 2026-12-04
+
+Quick and default acceptance each passed 14/14 phases across three boxes. [Fix PR #43](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/pull/43).
+
+| Symptom | Measured cause / response |
+|---|---|
+| worker_exited or code PermissionError under umask 077 | Normalize staged code/directory modes while keeping the host context private. |
+| Allowed web_fetch returns egress_denied | The venv symlink resolved to /usr/local. Copy Python into the venv and link the existing python entry point to its python3 copy, keeping the binary allowlist unchanged. |
+| capability.key unreadable after state archive restoration | Docker stdin cp -a restored root ownership. Restore only the reviewed /sandbox UID/GID, retain key modes, and verify hashes and handshake. |
+
 ## Latest acceptance and worker setup
 
-Development T6–T22 is complete offline. [Operator runbook](../nemoclaw/README.md).
+T6–T22 code is merged; quick/default real-install acceptance passed on 2026-12-04. [Operator runbook](../nemoclaw/README.md).
 The historical measurements below do not verify the latest images.
 
 | Symptom | Meaning / action |

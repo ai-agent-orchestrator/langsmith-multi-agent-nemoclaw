@@ -10,9 +10,19 @@
 
 ---
 
+## 2026-12-04 실설치 추가 확인
+
+세 박스의 quick·기본 전체 인수시험이 각각 14/14 PASS다. [수정 PR #43](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/pull/43).
+
+| 증상 | 확인한 원인·대응 |
+|---|---|
+| umask 077에서 worker_exited·코드 PermissionError | staging 코드·하위 디렉터리 모드를 고정한다. 호스트 context는 private 유지. |
+| 허용 web_fetch도 egress_denied | venv 링크의 실제 실행 파일이 /usr/local에 있었다. Python을 venv에 복사하고 기존 python 진입점을 python3 복사본에 연결. binary 정책은 확대하지 않음. |
+| 상태 archive 복원 뒤 capability.key 읽기 거부 | Docker stdin cp -a가 실제 소유권을 root로 복원했다. 검토한 /sandbox의 UID/GID만 복구하고 key mode·장부 hash·핸드셰이크 확인. |
+
 ## 최신 인수시험·워커 구성
 
-T6–T22 개발·오프라인 검증 완료. [운영 절차](../nemoclaw/README.md).
+T6–T22 코드 병합·quick/기본 실설치 인수시험 완료(2026-12-04). [운영 절차](../nemoclaw/README.md).
 아래 과거 실측을 최신 이미지 검증으로 확대하지 않는다.
 
 | 증상 | 의미 / 조치 |

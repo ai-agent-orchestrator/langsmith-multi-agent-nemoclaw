@@ -58,7 +58,13 @@ def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, san
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"not a regular file: {name}")
         target.parent.mkdir(parents=True, exist_ok=True)
+        # Host umask must not make root-owned image inputs unreadable to the sandbox user.
+        for parent in target.parents:
+            if parent == destination:
+                break
+            parent.chmod(0o755)
         shutil.copyfile(source, target)
+        target.chmod(0o644)
     if sandbox not in DEFAULT_LIMITS:
         raise ValueError("sandbox_not_supported")
     dockerfile = (root / "nemoclaw" / "Dockerfile.worker").read_text(encoding="utf-8")
@@ -97,6 +103,7 @@ def stage_context(destination: Path, python_base: str, root: Path = ROOT, *, san
         raise ValueError("unexpected Dockerfile layout")
     (destination / "Dockerfile").write_text(
         dockerfile.replace("\nARG PYTHON_BASE\nFROM ", f"\nARG PYTHON_BASE={python_base}\nFROM "), encoding="utf-8")
+    (destination / "Dockerfile").chmod(0o644)
     return len(names) + 1
 
 
