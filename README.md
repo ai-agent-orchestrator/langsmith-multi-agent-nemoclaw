@@ -2,6 +2,8 @@
 
 [한국어](README.ko.md) · **English**
 
+**[LangSmith evaluation — implemented features, commands and verification](docs/LANGSMITH_EVALUATION.md)** · [Evaluation code branch](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation)
+
 [Final implemented release — no design proposals](docs/IMPLEMENTED_FINAL_2026-12-04.md) · [Original branch archive/cleanup inventory](docs/BRANCH_ARCHIVE_2026-12-04.md) · [Historical runtime README](docs/archive/RUNTIME_README.md)
 
 <!-- security-controls:start -->
@@ -104,3 +106,23 @@
 The full security runtime, original test suite and branch-history bundle are maintained in [ai-security-architecture](https://github.com/ai-agent-orchestrator/ai-security-architecture). This public main retains the documents and implementation record. For standalone evaluation, check out [langsmith-evaluation](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation). Graph/security-dependent evaluation remains with the imported runtime.
 
 Earlier task documents under docs/loop-eval remain historical task notes; they are not counted as delivered standalone features in the final implementation record.
+
+
+## LangSmith evaluation — implemented summary
+
+[Full evaluation guide](docs/LANGSMITH_EVALUATION.md) · [Evaluation code](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation)
+
+| Area | Delivered helpers |
+|---|---|
+| Local evaluation | Runtime-independent local examples and `(outputs, reference_outputs)` evaluators; no implicit SDK experiment upload; ambient SDK tracing suppressed offline |
+| Deterministic scores | Ordered trajectory match, schema validity, expected block comparison, PII leak check, latency budget and pass-rate summary |
+| Data and feedback | Explicit YAML example conversion, low-feedback run conversion, dataset upload/tag helpers, feedback/token helpers and annotation queue routing |
+| SDK boundary | SafeClient masked/closed behavior, local API capability checks, fixed failure fallbacks and blocked implicit public sharing |
+| Tracing | Generic context/span and distributed correlation helpers, without runtime/service/filter instrumentation |
+| Reports | Node latency/token/error aggregation, HTML escaping, masked prompt samples and explicit model-price estimates |
+| Comparison/judges | Explicit injected comparators/judges; unavailable when absent; hosted comparison/evaluation require an explicit open client |
+| Local SDK support | Loopback capture server and mutation-recording OfflineClient; records are not claims of cloud execution |
+
+**Verification:** 13 standalone migration tests passed; Ruff, mypy and all three branch CI jobs passed. The default CLI runs a synthetic local echo target and writes a masked, owner-only report. Hosted experiments and paid models were not executed.
+
+The original graph-bound 24-feature showcase is preserved in the security runtime; see the [historical runtime README](docs/archive/RUNTIME_README.md).
