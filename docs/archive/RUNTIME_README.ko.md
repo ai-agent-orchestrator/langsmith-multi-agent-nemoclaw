@@ -20,7 +20,7 @@
 
 ## NemoClaw 샌드박스 — 격리 점검 12 / 12
 
-실설치 · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · [점검 스크립트](https://github.com/ai-agent-orchestrator/ai-security-architecture/blob/main/nemoclaw-runtime/scripts/nemoclaw_isolation_check.py)
+실설치 · WSL2 · NemoClaw v0.0.145 · OpenShell 0.0.116 · 2026-11-27 · 점검 스크립트
 
 | # | 샌드박스 안에서 시도 | 막는 것 | 결과 |
 |---|---|---|---|

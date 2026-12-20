@@ -1,6 +1,6 @@
 # Standalone LangSmith evaluation — implemented utilities
 
-The [langsmith-evaluation branch](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation) extracts the runtime-independent evaluation/SDK utilities from accepted release e670b3c. The full orchestration graph, filters, sandbox execution, signed payment checks, vendor inputs and original 1149-test suite are maintained in [ai-security-architecture/nemoclaw-runtime](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime), with the 51-branch archive. Those runtime modules are not dependencies of this package.
+The [langsmith-evaluation branch](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation) extracts the runtime-independent evaluation/SDK utilities from accepted release e670b3c. The full orchestration graph, filters, sandbox execution, signed payment checks, vendor inputs and original 1149-test suite are maintained in a private repository, with the 51-branch archive. Those runtime modules are not dependencies of this package.
 
 This document is also kept on public main so the implemented evaluation summary can be read without switching branches. Code lives on the evaluation branch.
 

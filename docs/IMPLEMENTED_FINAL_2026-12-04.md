@@ -1,6 +1,6 @@
 # Final implemented release — 2026-12-04
 
-This record covers delivered code and measured results. The active security runtime is now in [ai-security-architecture/nemoclaw-runtime](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime) (repository access required). The original public release is `e670b3c8890449973a572dfa95b8d83bc7c29a89`.
+This record covers delivered code and measured results. The active security runtime is now in a private repository (repository access required). The original public release is `e670b3c8890449973a572dfa95b8d83bc7c29a89`.
 
 | Delivered component | Implementation retained |
 |---|---|
@@ -23,8 +23,8 @@ This record covers delivered code and measured results. The active security runt
 
 | Current location | Contents |
 |---|---|
-| [Security implementation](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime) | Full accepted runtime, original tests/dependencies and per-file import manifest |
-| [Recoverable branch archive](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/archives/nemoclaw) | Original 51-branch bundle, SHA map and restore instructions; access required |
+| Security implementation | Full accepted runtime, original tests/dependencies and per-file import manifest |
+| Recoverable branch archive | Original 51-branch bundle, SHA map and restore instructions; access required |
 | [LangSmith evaluation branch](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation) | Runtime-independent evaluation/SDK utilities, explicit offline execution, masked reports and migration tests |
 | [37-control inventory](SECURITY_CONTROLS.md) | Detailed implementation scope and verification evidence for the accepted release |
 
