@@ -1,6 +1,6 @@
 # Original branch preservation and cleanup inventory
 
-All 51 original remote heads are preserved in the private [bundle/archive](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/archives/nemoclaw). Every head was recovered in an empty repository and matched its SHA. Original refs are retained until explicit deletion approval. `main` and the new `langsmith-evaluation` branch are the intended active public branches.
+All 51 original remote heads are preserved in the private bundle/archive. Every head was recovered in an empty repository and matched its SHA. Original refs are retained until explicit deletion approval. `main` and the new `langsmith-evaluation` branch are the intended active public branches.
 
 | Original branch | Original SHA | Ancestor of accepted release | Archive |
 |---|---|---|---|

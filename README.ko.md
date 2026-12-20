@@ -2,7 +2,7 @@
 
 **한국어** · [English](README.md)
 
-보안 실행 코드는 [ai-security-architecture/nemoclaw-runtime](https://github.com/ai-agent-orchestrator/ai-security-architecture/tree/main/nemoclaw-runtime)으로 통합했습니다. 공개 main에는 문서를 보존하고, 평가 전용 코드는 [langsmith-evaluation 브랜치](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation)에 모았습니다.
+보안 실행 코드는 비공개 저장소로 통합했습니다. 공개 main에는 문서를 보존하고, 평가 전용 코드는 [langsmith-evaluation 브랜치](https://github.com/ai-agent-orchestrator/langsmith-multi-agent-nemoclaw/tree/langsmith-evaluation)에 모았습니다.
 
 - [LangSmith 평가 — 구현 기능·실행 방법·검증 정리](docs/LANGSMITH_EVALUATION.md)
 - [최종 구현 기록 — 설계안 제외](docs/IMPLEMENTED_FINAL_2026-12-04.md)
